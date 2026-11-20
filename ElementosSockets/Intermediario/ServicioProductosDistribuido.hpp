@@ -2,7 +2,6 @@
 #define ServicioProductosDistribuido_hpp
 
 #include <mutex>
-#include <set>
 #include <string>
 #include <vector>
 #include "ServicioProductos.hpp"
@@ -30,20 +29,16 @@ class ServicioProductosDistribuido : public ServicioProductos {
       RespuestaServicio ListarServidores() const override;
       RespuestaServicio ListarRutas() const override;
       RespuestaServicio RegistrarServidor( const std::string & nombre, const std::string & host, int puerto,const std::vector<std::string> & categorias ) const override;
-      RespuestaServicio DesregistrarServidor( const std::string & host, int puerto ) const override;
       RespuestaServicio ListarBitacora( const std::string & filtroTipo ) const override;
    private:
       void Sondear() const;
       bool SondearServidor( const InfoServidor & s ) const;
-      bool HayConflicto( const std::string & host, int puerto, const std::string & nombre,const std::vector<std::string> & categorias, std::string & detalle ) const;
       bool ConsultarProductos( const InfoServidor & s, const std::string & categoria,std::vector<FilaProducto> & filas ) const;
       
       Mancomunado * mancomunado = nullptr;
       RegistroIslas * islasRemotas = nullptr;
 
       mutable RegistroServidores registro;     // tiene su propio mutex
-      mutable std::mutex mtxConflictos;
-      mutable std::set<std::string> conflictosAvisados;
 };
 
 #endif

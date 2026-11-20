@@ -30,8 +30,6 @@ class RegistroServidores {
       // Devuelve true si estaba activo y paso a inactivo
       bool MarcarInactivo( const std::string & host, int puerto );
 
-      std::string Conflicto( const std::string & host, int puerto, const std::vector<std::string> & categorias, const std::string & nombre = "" ) const;
-
       std::vector<InfoServidor> Todos() const;
       std::vector<InfoServidor> Activos() const;
       std::vector<InfoServidor> ServidoresDeCategoria( const std::string & categoria ) const;
