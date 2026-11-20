@@ -11,8 +11,6 @@
 #include "RegistroIslas.hpp"
 #include "Mancomunado.hpp"
 #include "Redes.hpp"
-#include "ServicioRedPrivada.hpp"
-#include "UnicoIntermediario.hpp"
 #include <csignal>
 
 static std::atomic<bool> terminar( false );
@@ -43,7 +41,6 @@ int main( int argc, char * argv[] ) {
    std::string broadcast;
    ConfigMancomunado cfg;
    std::string bcPrueba, ipPublica;
-   bool comprobarUnico = true;
 
    ServicioProductosDistribuido servicio;
    for ( int i = 2; i < argc; i++ ) {
@@ -58,7 +55,6 @@ int main( int argc, char * argv[] ) {
          else if ( clave == "udpislas" ) cfg.puertoUdpIslas = std::atoi( valor.c_str() );
          else if ( clave == "bc" ) bcPrueba = valor;
          else if ( clave == "pub" ) ipPublica = valor;
-         else if ( clave == "unico" ) comprobarUnico = ( valor != "no" && valor != "0" );
          else if ( clave == "seg" ) cfg.segundos = std::atoi( valor.c_str() );
          else { std::cerr << "Opcion desconocida: " << arg << "\n"; return 1; }
          continue;
@@ -89,31 +85,9 @@ int main( int argc, char * argv[] ) {
       }
    }
 
-   
-   // Solo un intermediario por isla: si ya hay otro contestando por broadcast, este no arranca.
-   // (Solo se comprueba en la red real 172.16.123.x; en pruebas locales se omite.)
-   if ( comprobarUnico && !IpConPrefijo( PREFIJO_RED_PRIVADA ).empty() ) {
-      std::string otro;
-      if ( HayOtroIntermediario( ResolverBroadcasts( broadcast ), otro ) ) {
-         std::cerr << "Ya hay un intermediario en esta isla (" << otro << "). Solo se permite uno por isla; no se inicia este.\n";
-         return 1;
-      }
-   }
-
-   // Con interfaz publica: los clientes entran SOLO por ella, y por la privada solo se aceptan
-   // registros de servidores de productos. Sin interfaz publica (pruebas): una sola, en todas.
    Servidor servidor( puerto, ipPublica );
    if ( !servidor.Iniciar() ) {
       return 1;
-   }
-   ServicioRedPrivada servicioPrivado( servicio );
-   Servidor servidorPrivado( puerto, cfg.ipPrivada );
-   if ( !ipPublica.empty() && !cfg.ipPrivada.empty() ) {
-      if ( servidorPrivado.Iniciar() ) {
-         std::thread( [&servidorPrivado, &servicioPrivado]() { servidorPrivado.Ejecutar( servicioPrivado ); } ).detach();
-      }
-   } else if ( !ipPublica.empty() ) {
-      std::cout << "Aviso: hay red publica pero no red privada; los servidores de productos no podran registrarse\n";
    }
    servicio.IniciarMonitor( 10 );
 
