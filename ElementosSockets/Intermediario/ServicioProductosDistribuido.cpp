@@ -241,11 +241,7 @@ RespuestaServicio ServicioProductosDistribuido::ListarProductos( const std::stri
    return Construir( 200, PaginasHtml::PaginaProductosDistribuidos( categoria, filas ) );
 }
 
-RespuestaServicio ServicioProductosDistribuido::GenerarProforma( const std::vector<SolicitudItem> & items ) const {
-   if ( items.empty() ) {
-      return Error( 400, "La solicitud de proforma no contiene productos" );
-   }
-
+   Proforma ServicioProductosDistribuido::ComprarItems( const std::vector<SolicitudItem> & items ) const {
    Proforma validacion;
    std::map<std::string, std::vector<FilaProducto>> cache;     // servidor|categoria -> filas
    std::map<std::string, std::vector<SolicitudItem>> porServidor;
@@ -297,7 +293,7 @@ RespuestaServicio ServicioProductosDistribuido::GenerarProforma( const std::vect
       }
    }
    if ( !validacion.EsValida() ) {
-      return Construir( 422, PaginasHtml::PaginaProforma( validacion ) );
+      return validacion;
    }
    Proforma resultado;
    for ( const auto & par : porServidor ) {
@@ -347,6 +343,13 @@ RespuestaServicio ServicioProductosDistribuido::GenerarProforma( const std::vect
          resultado.AgregarError( l.descripcion + " x" + std::to_string( l.cantidad ) + " (" + l.bodega + ")" );
       }
    }
-   int codigo = resultado.EsValida() ? 200 : 422;
-   return Construir( codigo, PaginasHtml::PaginaProforma( resultado ) );
+   return resultado;
+}
+
+RespuestaServicio ServicioProductosDistribuido::GenerarProforma( const std::vector<SolicitudItem> & items ) const {
+   if ( items.empty() ) {
+      return Error( 400, "La solicitud de proforma no contiene productos" );
+   }
+   Proforma p = ComprarItems( items );
+   return Construir( p.EsValida() ? 200 : 422, PaginasHtml::PaginaProforma( p ) );
 }

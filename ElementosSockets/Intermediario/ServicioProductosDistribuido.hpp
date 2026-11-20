@@ -39,6 +39,7 @@ class ServicioProductosDistribuido : public ServicioProductos {
       RegistroIslas * islasRemotas = nullptr;
 
       mutable RegistroServidores registro;     // tiene su propio mutex
+      Proforma ComprarItems( const std::vector<SolicitudItem> & items ) const;
 };
 
 #endif
