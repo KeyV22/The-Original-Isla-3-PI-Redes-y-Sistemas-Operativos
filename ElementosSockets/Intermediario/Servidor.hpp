@@ -1,6 +1,6 @@
 #ifndef Servidor_hpp
 #define Servidor_hpp
-
+#include <string>
 #include <atomic>
 #include "Socket.hpp"
 #include "ServicioProductos.hpp"
@@ -10,8 +10,7 @@
 // independiente.
 class Servidor {
    public:
-      // ip vacia = todas las interfaces; con ip = solo esa interfaz
-      explicit Servidor( int puerto, const std::string & ip = "" );
+      Servidor( int puerto, const std::string & ip = "" );
 
       // Hace Bind() y Listen() sobre el socket de escucha. Devuelve
       // false si algo falla (puerto ocupado, permisos, etc.).

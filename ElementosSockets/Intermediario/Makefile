@@ -23,7 +23,7 @@ $(BIN): $(OBJETOS)
 	$(CXX) $(OBJETOS) -o $@ $(LDFLAGS) -lssl -lcrypto
 
 $(BUILDDIR)/%.o: %.cpp | $(BUILDDIR)
-	$(CXX) $(CXXFLAGS) -c $< -o $@
+	$(CXX) $(CXXFLAGS) -MMD -MP -c $< -o $@
 
 $(BUILDDIR):
 	mkdir -p $(BUILDDIR)
@@ -33,3 +33,5 @@ run: $(BIN)
 
 clean:
 	rm -rf $(BUILDDIR) $(BIN)
+
+-include $(OBJETOS:.o=.d)

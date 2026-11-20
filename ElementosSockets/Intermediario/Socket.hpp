@@ -50,6 +50,8 @@ class Socket : public VSocket {
       long RecvFrom( void * buffer, size_t size, std::string & ipOrigen, int & puertoOrigen );
       // IP local con la que quedo este socket (util despues de Connect)
       std::string IpLocal();
+      void CerrarEscritura();
+      void BindDireccion( const std::string & ip, int puerto );
 
    protected:
 

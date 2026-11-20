@@ -7,11 +7,10 @@
 // dentro de VSocket::Init, invocado desde el constructor de Socket).
 // 's' = stream (TCP), false = IPv4.
 Servidor::Servidor( int puerto, const std::string & ip ) : puerto( puerto ), ip( ip ), escucha( 's', false ), corriendo( false ) {}
-
 bool Servidor::Iniciar() {
    try {
       if ( ip.empty() ) escucha.Bind( puerto );
-      else escucha.Bind( ip.c_str(), puerto );
+      else escucha.BindDireccion( ip, puerto );
       escucha.Listen( 16 );   // backlog de 16 conexiones pendientes
    } catch ( const std::exception & e ) {
       std::cerr << "No se pudo iniciar el servidor: " << e.what() << "\n";
@@ -19,7 +18,7 @@ bool Servidor::Iniciar() {
    }
 
    corriendo = true;
-   std::cout << "Servidor escuchando en " << ( ip.empty() ? std::string( "todas las interfaces" ) : ip ) << ":" << puerto << "\n";
+   std::cout << "Servidor escuchando en el puerto " << puerto << "\n";
    return true;
 }
 
