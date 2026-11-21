@@ -11,7 +11,10 @@ FUENTES := main.cpp \
            Servidor.cpp Manejadorconexion.cpp Router.cpp \
            Httprequest.cpp Httpresponse.cpp Parserproforma.cpp \
            ServicioProductos.cpp PaginasHtml.cpp \
-           Vsocket.cpp Socket.cpp SSLSocket.cpp HttpCliente.cpp RegistroServidores.cpp ServicioProductosDistribuido.cpp Descubrimiento.cpp RegistroIslas.cpp Mancomunado.cpp ProtocoloIslas.cpp
+           Vsocket.cpp Socket.cpp SSLSocket.cpp \
+           HttpCliente.cpp RegistroServidores.cpp ServicioProductosDistribuido.cpp Descubrimiento.cpp \
+           ProtocoloIslas.cpp RegistroIslas.cpp DescubrimientoIslas.cpp \
+           ServicioIslas.cpp ServidorIslas.cpp ConsultaIslas.cpp
 
 OBJETOS := $(patsubst %.cpp,$(BUILDDIR)/%.o,$(FUENTES))
 

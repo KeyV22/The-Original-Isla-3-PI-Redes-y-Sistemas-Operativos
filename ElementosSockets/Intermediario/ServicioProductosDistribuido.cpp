@@ -7,7 +7,7 @@
 #include "HttpCliente.hpp"
 #include "Bitacora.hpp"
 #include "Texto.hpp"
-#include "Mancomunado.hpp"
+#include "ProtocoloIslas.hpp"
 
 static std::string Desescapar( std::string t ) {
    const char * de[] = { "&lt;", "&gt;", "&quot;", "&amp;" };
@@ -92,6 +92,26 @@ void ServicioProductosDistribuido::DescubrirServidor( const std::string & host, 
    }
 }
 
+void ServicioProductosDistribuido::IslaDescubierta( const std::string & id, const std::string & ip, int puerto ) {
+   if ( !islas.Registrar( id, ip, puerto ) ) return;
+
+   std::string resp;
+   std::vector<std::string> cats;
+   if ( ProtocoloIslas::Enviar( ip, puerto, "10", resp ) && ProtocoloIslas::ParsearCategorias( resp, cats ) ) {
+      islas.FijarCategorias( id, cats );
+      Bitacora::Registrar( "REGISTRO", "Isla descubierta: " + id + " (" + ip + ":" + std::to_string( puerto )+ ") con " + std::to_string( cats.size() ) + " categoria(s)", id );
+   } else {
+      islas.MarcarInactiva( id );
+      Bitacora::Registrar( "ERROR", "Isla " + id + " anunciada pero no respondio a la consulta de categorias ("+ ip + ":" + std::to_string( puerto ) + ")", id );
+   }
+}
+
+void ServicioProductosDistribuido::IslaCaida( const std::string & id ) {
+   if ( islas.MarcarInactiva( id ) ) {
+      Bitacora::Registrar( "INACTIVO", "Isla fuera de servicio (anuncio de salida): " + id, id );
+   }
+}
+
 bool ServicioProductosDistribuido::SondearServidor( const InfoServidor & s ) const {
    RespuestaHttp r = HttpCliente::Enviar( s.host, s.puerto, "GET", "/TicAmazon/list.php", "", 3 );
    if ( r.ok && r.codigo == 200 ) {
@@ -132,18 +152,14 @@ RespuestaServicio ServicioProductosDistribuido::ListarServidores() const {
 
 RespuestaServicio ServicioProductosDistribuido::ListarRutas() const {
    auto rutas = registro.Rutas();
-   // Rutas hacia otras islas: categoria -> "INT_xx (ip:puerto)"
-   if ( islasRemotas != nullptr ) {
-      for ( const InfoIsla & isla : islasRemotas->Todas() ) {
-         if ( !isla.activa ) continue;
-         for ( const std::string & c : isla.categorias ) {
-            size_t idx = rutas.size();
-            for ( size_t i = 0; i < rutas.size(); i++ ) {
-               if ( Mancomunado::NombreProtocolo( rutas[i].first ) == Mancomunado::NombreProtocolo( c ) ) { idx = i; break; }
-            }
-            if ( idx == rutas.size() ) rutas.push_back( { c, {} } );
-            rutas[idx].second.push_back( isla.id + " (" + isla.host + ":" + std::to_string( isla.puerto ) + ")" );
+   for ( const InfoIsla & isla : islas.Activas() ) {
+      for ( const std::string & c : isla.categorias ) {
+         size_t idx = rutas.size();
+         for ( size_t i = 0; i < rutas.size(); i++ ) {
+            if ( IgualesSinMayusculas( rutas[i].first, c ) ) { idx = i; break; }
          }
+         if ( idx == rutas.size() ) rutas.push_back( { c, {} } );
+         rutas[idx].second.push_back( isla.id + " (" + isla.ip + ")" );
       }
    }
    return Construir( 200, PaginasHtml::PaginaRutas( rutas ) );
@@ -178,12 +194,7 @@ bool ServicioProductosDistribuido::ConsultarProductos( const InfoServidor & s, c
    return true;
 }
 
-void ServicioProductosDistribuido::FijarMancomunado( Mancomunado * m, RegistroIslas * islas ) {
-   mancomunado = m;
-   islasRemotas = islas;
-}
-
-std::vector<std::string> ServicioProductosDistribuido::CategoriasLocales() const {
+RespuestaServicio ServicioProductosDistribuido::ListarCategorias() const {
    std::vector<std::string> cats;
    for ( const InfoServidor & s : registro.Activos() ) {
       for ( const std::string & c : s.categorias ) {
@@ -194,28 +205,16 @@ std::vector<std::string> ServicioProductosDistribuido::CategoriasLocales() const
          if ( !existe ) cats.push_back( c );
       }
    }
-   return cats;
-}
-
-void ServicioProductosDistribuido::ProductosLocales( const std::string & categoria, std::vector<FilaProducto> & filas ) const {
-   for ( const InfoServidor & s : registro.ServidoresDeCategoria( categoria ) ) {
-      ConsultarProductos( s, categoria, filas );
-   }
-}
-
-RespuestaServicio ServicioProductosDistribuido::ListarCategorias() const {
-   std::vector<std::string> cats = CategoriasLocales();
-   // Categorias de otras islas (tabla de rutas hacia las islas), sin repetir las que ya hay aqui
-   if ( islasRemotas != nullptr ) {
-      for ( const InfoIsla & isla : islasRemotas->Todas() ) {
-         if ( !isla.activa ) continue;
-         for ( const std::string & c : isla.categorias ) {
-            bool existe = false;
-            for ( const std::string & x : cats ) {
-               if ( Mancomunado::NombreProtocolo( x ) == Mancomunado::NombreProtocolo( c ) ) { existe = true; break; }
+   for ( const InfoIsla & isla : islas.Activas() ) {
+      for ( const std::string & c : isla.categorias ) {
+         bool existe = false;
+         for ( const std::string & x : cats ) {
+            if ( ProtocoloIslas::ANombre( x ) == ProtocoloIslas::ANombre( c ) ) {
+               existe = true;
+               break;
             }
-            if ( !existe ) cats.push_back( c );
          }
+         if ( !existe ) cats.push_back( c );
       }
    }
    return Construir( 200, PaginasHtml::PaginaCategorias( cats ) );
@@ -226,17 +225,11 @@ RespuestaServicio ServicioProductosDistribuido::ListarProductos( const std::stri
       return Error( 400, "Falta el parametro 'category'" );
    }
    std::vector<FilaProducto> filas;
-   ProductosLocales( categoria, filas );
-   // Si otra isla tiene la categoria, se le pide con GET_PRODUCTS (20)
-   if ( islasRemotas != nullptr && mancomunado != nullptr ) {
-      std::string nombre = Mancomunado::NombreProtocolo( categoria );
-      for ( const InfoIsla & isla : islasRemotas->IslasDeCategoria( nombre ) ) {
-         if ( !mancomunado->ConsultarProductos( isla, nombre, filas ) ) {
-            if ( islasRemotas->MarcarInactiva( isla.id ) ) {
-               Bitacora::Registrar( "INACTIVO", "Intermediario inactivo (ruta inhabilitada): " + isla.id, isla.id );
-            }
-         }
-      }
+   for ( const InfoServidor & s : registro.ServidoresDeCategoria( categoria ) ) {
+      ConsultarProductos( s, categoria, filas );
+   }
+   for ( const InfoIsla & isla : IslasDeCategoria( categoria ) ) {
+      ConsultarProductosIsla( isla, ProtocoloIslas::ANombre( categoria ), filas );
    }
    return Construir( 200, PaginasHtml::PaginaProductosDistribuidos( categoria, filas ) );
 }
@@ -350,6 +343,6 @@ RespuestaServicio ServicioProductosDistribuido::GenerarProforma( const std::vect
    if ( items.empty() ) {
       return Error( 400, "La solicitud de proforma no contiene productos" );
    }
-   Proforma p = ComprarItems( items );
+   Proforma p = ComprarConIslas( items );
    return Construir( p.EsValida() ? 200 : 422, PaginasHtml::PaginaProforma( p ) );
 }
