@@ -13,6 +13,8 @@
 #include "DescubrimientoIslas.hpp"
 #include "ServidorIslas.hpp"
 #include "Broadcasts.hpp"
+#include "ServicioRedPrivada.hpp"
+#include "UnicoIntermediario.hpp"
 
 static std::atomic<bool> salir( false );
 static void ManejarSenal( int ) { salir = true; }
@@ -54,6 +56,17 @@ int main( int argc, char * argv[] ) {
    }
 
    std::string ipPrivada = MiIpPrivada();
+
+   // Solo puede haber un intermediario por isla: si ya contesta otro, este no arranca.
+   // Sin red privada (pruebas en una sola PC) no se comprueba.
+   std::string bcIsla = MiBroadcastPrivado();
+   if ( !ipPrivada.empty() && !bcIsla.empty() ) {
+      std::string otro;
+      if ( HayOtroIntermediario( bcIsla, ipPrivada, otro ) ) {
+         std::cerr << "Ya hay un intermediario en esta isla (" << otro << "). Solo se permite uno por isla; no se inicia este.\n";
+         return 1;
+      }
+   }
    if ( publica.empty() ) publica = MiIpPublica();
    if ( publica == "todas" ) publica = "";
 
@@ -61,6 +74,16 @@ int main( int argc, char * argv[] ) {
    if ( !servidor.Iniciar() ) {
       return 1;
    }
+
+   // Los clientes entran por la red publica. Los servidores de productos estan en la privada y
+   // se registran por ahi: se abre un segundo servidor HTTP en la IP privada que SOLO acepta
+   // registros (lo demas responde 403). Si el principal ya escucha en todas las interfaces no hace falta.
+   ServicioRedPrivada servicioPrivado( servicio );
+   Servidor servidorPrivado( puerto, ipPrivada );
+   if ( !publica.empty() && !ipPrivada.empty() && servidorPrivado.Iniciar() ) {
+      std::thread( [&servidorPrivado, &servicioPrivado]() { servidorPrivado.Ejecutar( servicioPrivado ); } ).detach();
+   }
+
    servicio.IniciarMonitor( 10 );
    servicio.IniciarHilosIslas( isla, 10 );
 

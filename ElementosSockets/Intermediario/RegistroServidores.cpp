@@ -94,3 +94,18 @@ std::vector<std::pair<std::string, std::vector<std::string>>> RegistroServidores
    }
    return rutas;
 }
+
+std::string RegistroServidores::Conflicto( const std::string & host, int puerto, const std::vector<std::string> & categorias ) const {
+   std::lock_guard<std::mutex> lock( mtx );
+   for ( const InfoServidor & s : servidores ) {
+      if ( !s.activo || ( s.host == host && s.puerto == puerto ) ) continue;
+      for ( const std::string & c : categorias ) {
+         for ( const std::string & otra : s.categorias ) {
+            if ( IgualesSinMayusculas( c, otra ) ) {
+               return "la categoria '" + c + "' ya la tiene " + s.nombre + " (" + s.host + ":" + std::to_string( s.puerto ) + ")";
+            }
+         }
+      }
+   }
+   return "";
+}

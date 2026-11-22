@@ -35,6 +35,10 @@ class RegistroServidores {
       std::vector<InfoServidor> ServidoresDeCategoria( const std::string & categoria ) const;
       std::vector<std::pair<std::string, std::vector<std::string>>> Rutas() const;
 
+      // Si otro servidor ACTIVO (distinto host:puerto) ya tiene alguna de estas categorias,
+      // devuelve la descripcion del conflicto; "" si no hay conflicto.
+      std::string Conflicto( const std::string & host, int puerto, const std::vector<std::string> & categorias ) const;
+
    private:
       InfoServidor * Buscar( const std::string & host, int puerto );   
 

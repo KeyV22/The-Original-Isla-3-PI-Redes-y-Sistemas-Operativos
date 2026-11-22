@@ -9,6 +9,7 @@
 #include "RegistroIslas.hpp"
 #include <ctime>
 #include <mutex>
+#include <set>
 
 struct ReservaIsla {
    std::string clave;
@@ -40,6 +41,8 @@ class ServicioProductosDistribuido : public ServicioProductos {
    private:
       void Sondear() const;
       bool SondearServidor( const InfoServidor & s ) const;
+      // true si las categorias chocan con otro servidor activo de la isla (se anota en la bitacora una sola vez)
+      bool HayConflicto( const std::string & host, int puerto, const std::string & nombre, const std::vector<std::string> & categorias, std::string & detalle ) const;
       bool ConsultarProductos( const InfoServidor & s, const std::string & categoria,std::vector<FilaProducto> & filas ) const;
 
       mutable RegistroServidores registro;     // tiene su propio mutex
@@ -57,6 +60,8 @@ class ServicioProductosDistribuido : public ServicioProductos {
       mutable RegistroIslas islas;
       mutable std::mutex mtxReservas;
       mutable std::vector<ReservaIsla> reservas;
+      mutable std::mutex mtxConflictos;
+      mutable std::set<std::string> conflictosAvisados;
 };
 
 #endif

@@ -49,6 +49,24 @@ inline std::string MiIpPrivada() {
    return r;
 }
 
+// Broadcast de la interfaz en la red privada 172.16.123.x ("" si no hay)
+inline std::string MiBroadcastPrivado() {
+   std::string r;
+   struct ifaddrs * lista = nullptr;
+   if ( getifaddrs( &lista ) == 0 ) {
+      for ( struct ifaddrs * a = lista; a != nullptr; a = a->ifa_next ) {
+         if ( !a->ifa_addr || a->ifa_addr->sa_family != AF_INET || !a->ifa_broadaddr ) continue;
+         if ( !( a->ifa_flags & IFF_UP ) || !( a->ifa_flags & IFF_BROADCAST ) ) continue;
+         char ip[INET_ADDRSTRLEN], bc[INET_ADDRSTRLEN];
+         inet_ntop( AF_INET, &( (struct sockaddr_in *)a->ifa_addr )->sin_addr, ip, sizeof( ip ) );
+         inet_ntop( AF_INET, &( (struct sockaddr_in *)a->ifa_broadaddr )->sin_addr, bc, sizeof( bc ) );
+         if ( EmpiezaCon( ip, "172.16.123." ) ) { r = bc; break; }
+      }
+      freeifaddrs( lista );
+   }
+   return r;
+}
+
 inline std::vector<std::string> BroadcastsOtrasIslas( int miIsla ) {
    static const char * BC[7] = {
       "172.16.123.15", "172.16.123.31", "172.16.123.47", "172.16.123.63",
