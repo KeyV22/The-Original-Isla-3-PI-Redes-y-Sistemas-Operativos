@@ -199,7 +199,6 @@ void VSocket::SetReadTimeout( int segundos ) {
    struct timeval tv;
    tv.tv_sec = segundos;
    tv.tv_usec = 0;
-   setsockopt( this->sockId, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof( tv ) );
    if ( -1 == setsockopt( this->sockId, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof( tv ) ) ) {
       throw std::runtime_error( "VSocket::SetReadTimeout : setsockopt" );
    }
