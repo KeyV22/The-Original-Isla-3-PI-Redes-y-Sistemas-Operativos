@@ -28,6 +28,7 @@ class Socket : public VSocket {
 
       // --- Extension para funcionalidad de SERVIDOR ---
       int Bind( int port );
+      void BindDireccion( const std::string & ip, int puerto );   // escucha solo en esa IP
       int Listen( int backlog );
       Socket Accept();            // bloquea hasta que llegue una conexion
 

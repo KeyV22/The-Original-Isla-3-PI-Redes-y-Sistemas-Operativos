@@ -73,7 +73,13 @@ int main( int argc, char * argv[] ) {
    }
    pem.close();
 
-   Servidor servidor( puerto, certificado, certificado );
+   // Los clientes no deben llegar a los servidores de productos: se escucha solo en la
+   // red privada (172.16.123.x). Sin esa interfaz (pruebas en una sola PC) se escucha en todas.
+   std::string ipPrivada = MiIpPrivada();
+   if ( ipPrivada.empty() ) {
+      std::cout << "Aviso: no hay interfaz 172.16.123.x; se escucha en todas las interfaces (solo para pruebas)\n";
+   }
+   Servidor servidor( puerto, certificado, certificado, ipPrivada );
    if ( !servidor.Iniciar() ) {
       return 1;
    }

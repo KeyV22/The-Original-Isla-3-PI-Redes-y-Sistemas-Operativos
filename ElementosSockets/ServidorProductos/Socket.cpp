@@ -262,3 +262,15 @@ std::string Socket::IpLocal() {
    inet_ntop( AF_INET, &local.sin_addr, ip, sizeof( ip ) );
    return ip;
 }
+
+void Socket::BindDireccion( const std::string & ip, int puerto ) {
+   int reuse = 1;
+   setsockopt( this->sockId, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof( reuse ) );
+   struct sockaddr_in local;
+   memset( &local, 0, sizeof( local ) );
+   local.sin_family = AF_INET;
+   local.sin_port = htons( puerto );
+   if ( 1 != inet_pton( AF_INET, ip.c_str(), &local.sin_addr ) ) throw std::runtime_error( "Socket::BindDireccion, IP invalida" );
+   if ( -1 == bind( this->sockId, (sockaddr *)&local, sizeof( local ) ) ) throw std::runtime_error( "Socket::BindDireccion, bind" );
+   this->port = puerto;
+}
