@@ -249,3 +249,18 @@ std::string PaginasHtml::PaginaBitacora( const std::vector<EventoBitacora> & eve
    html += "</TABLE>\n";
    return html + Fin();
 }
+
+std::string PaginasHtml::PaginaNodos( const std::vector<std::pair<InfoServidor, std::string>> & nodos ) {
+   std::string html = Inicio( "TicAmazon - Administracion de nodos" );
+   html += "<TABLE>\n";
+   html += "<TR><TH>Nombre</TH><TH>Nodo</TH><TH>Registro</TH><TH>Agente</TH></TR>\n";
+   for ( const auto & n : nodos ) {
+      const InfoServidor & s = n.first;
+      html += "<TR><TD class=\"org\">" + Escapar( s.nombre ) + "</TD>";
+      html += "<TD class=\"dir\">" + Escapar( s.host ) + ":" + std::to_string( s.puerto ) + "</TD>";
+      html += std::string( s.activo ? "<TD class=\"on\">ACTIVO</TD>" : "<TD class=\"off\">INACTIVO</TD>" );
+      html += "<TD>" + Escapar( n.second ) + "</TD></TR>\n";
+   }
+   html += "</TABLE>\n";
+   return html + Fin();
+}

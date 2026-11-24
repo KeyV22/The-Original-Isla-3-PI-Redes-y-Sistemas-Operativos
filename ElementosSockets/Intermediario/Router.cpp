@@ -8,6 +8,7 @@ const std::string Router::RUTA_SERVIDORES = "/TicAmazon/servidores";
 const std::string Router::RUTA_RUTAS = "/TicAmazon/rutas";
 const std::string Router::RUTA_REGISTRAR = "/TicAmazon/registrar";
 const std::string Router::RUTA_BITACORA = "/TicAmazon/bitacora";
+const std::string Router::RUTA_ADMIN = "/TicAmazon/admin";
 
 static std::vector<std::string> Separar( const std::string & texto, char sep ) {
    std::vector<std::string> r;
@@ -64,7 +65,17 @@ RespuestaServicio Router::Despachar( const HttpRequest & req, ServicioProductos 
       return servicio.RegistrarServidor( campos["nombre"], host, puerto, Separar( campos["categorias"], ';' ) );
    }
 
-   if ( req.ruta == RUTA_LISTADO || req.ruta == RUTA_PROFORMA || req.ruta == RUTA_SERVIDORES|| req.ruta == RUTA_RUTAS || req.ruta == RUTA_REGISTRAR || req.ruta == RUTA_BITACORA) {
+   // Administracion remota: GET lista los nodos; POST nodo=host:puerto&accion=estado|iniciar|apagar|reiniciar
+   if ( req.metodo == "GET" && req.ruta == RUTA_ADMIN ) {
+      return servicio.ListarNodos();
+   }
+
+   if ( req.metodo == "POST" && req.ruta == RUTA_ADMIN ) {
+      std::map<std::string, std::string> campos = HttpRequest::ParsearFormUrlEncoded( req.cuerpo );
+      return servicio.AdministrarNodo( campos["nodo"], campos["accion"] );
+   }
+
+   if ( req.ruta == RUTA_LISTADO || req.ruta == RUTA_PROFORMA || req.ruta == RUTA_SERVIDORES|| req.ruta == RUTA_RUTAS || req.ruta == RUTA_REGISTRAR || req.ruta == RUTA_BITACORA || req.ruta == RUTA_ADMIN ) {
       return servicio.Error( 405, "Metodo '" + req.metodo + "' no soportado en " + req.ruta );
    }
 

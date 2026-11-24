@@ -20,6 +20,8 @@ class ServicioRedPrivada : public ServicioProductos {
       RespuestaServicio ListarServidores() const override { return Prohibido(); }
       RespuestaServicio ListarRutas() const override { return Prohibido(); }
       RespuestaServicio ListarBitacora( const std::string & ) const override { return Prohibido(); }
+      RespuestaServicio ListarNodos() const override { return Prohibido(); }
+      RespuestaServicio AdministrarNodo( const std::string &, const std::string & ) const override { return Prohibido(); }
 
    private:
       RespuestaServicio Prohibido() const {

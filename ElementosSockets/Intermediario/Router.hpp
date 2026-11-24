@@ -22,6 +22,7 @@ class Router {
       static const std::string RUTA_RUTAS;
       static const std::string RUTA_REGISTRAR;
       static const std::string RUTA_BITACORA;
+      static const std::string RUTA_ADMIN;
 };
 
 #endif

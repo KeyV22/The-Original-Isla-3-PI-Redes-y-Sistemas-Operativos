@@ -15,7 +15,7 @@ FUENTES := main.cpp \
            Vsocket.cpp Socket.cpp SSLSocket.cpp \
            HttpCliente.cpp RegistroServidores.cpp ServicioProductosDistribuido.cpp Descubrimiento.cpp \
            ProtocoloIslas.cpp RegistroIslas.cpp DescubrimientoIslas.cpp \
-           ServicioIslas.cpp ServidorIslas.cpp ConsultaIslas.cpp
+           ServicioIslas.cpp ServidorIslas.cpp ConsultaIslas.cpp AdminNodos.cpp
 
 OBJETOS := $(patsubst %.cpp,$(BUILDDIR)/%.o,$(FUENTES))
 

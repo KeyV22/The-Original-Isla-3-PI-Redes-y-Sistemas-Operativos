@@ -11,6 +11,7 @@ std::string ServicioProductos::Frase( int codigo ) {
       case 409: return "Conflict";
       case 422: return "Unprocessable Entity";
       case 500: return "Internal Server Error";
+      case 503: return "Service Unavailable";
       default:  return "Unknown";
    }
 }

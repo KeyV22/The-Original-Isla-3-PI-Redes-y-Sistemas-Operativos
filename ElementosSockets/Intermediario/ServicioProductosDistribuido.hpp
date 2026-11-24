@@ -38,6 +38,8 @@ class ServicioProductosDistribuido : public ServicioProductos {
       RespuestaServicio ListarRutas() const override;
       RespuestaServicio RegistrarServidor( const std::string & nombre, const std::string & host, int puerto,const std::vector<std::string> & categorias ) const override;
       RespuestaServicio ListarBitacora( const std::string & filtroTipo ) const override;
+      RespuestaServicio ListarNodos() const override;
+      RespuestaServicio AdministrarNodo( const std::string & nodo, const std::string & accion ) const override;
    private:
       void Sondear() const;
       bool SondearServidor( const InfoServidor & s ) const;

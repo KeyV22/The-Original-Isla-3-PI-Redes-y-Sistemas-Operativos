@@ -35,6 +35,8 @@ class PaginasHtml {
       static std::string PaginaRutas( const std::vector<std::pair<std::string, std::vector<std::string>>> & rutas );
       static std::string PaginaProductosDistribuidos( const std::string & categoria, const std::vector<FilaProducto> & filas );
       static std::string PaginaBitacora( const std::vector<EventoBitacora> & eventos,const ResumenBitacora & resumen, const std::string & filtroTipo );
+      // Nodos administrables: cada servidor de productos con el estado que reporta su agente
+      static std::string PaginaNodos( const std::vector<std::pair<InfoServidor, std::string>> & nodos );
 
    private:
       static std::string Inicio( const std::string & titulo );
