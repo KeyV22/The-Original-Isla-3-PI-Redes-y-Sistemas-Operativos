@@ -6,6 +6,7 @@ LDFLAGS  := -pthread
 
 BUILDDIR := build
 BIN      := intermediario
+BIN_AGENTE := agente
 
 FUENTES := main.cpp \
            Servidor.cpp Manejadorconexion.cpp Router.cpp \
@@ -20,10 +21,14 @@ OBJETOS := $(patsubst %.cpp,$(BUILDDIR)/%.o,$(FUENTES))
 
 .PHONY: all clean run
 
-all: $(BIN)
+all: $(BIN) $(BIN_AGENTE)
 
 $(BIN): $(OBJETOS)
 	$(CXX) $(OBJETOS) -o $@ $(LDFLAGS) -lssl -lcrypto
+
+# El agente es un programa aparte (tiene su propio main), se compila solo
+$(BIN_AGENTE): Agente.cpp
+	$(CXX) $(CXXFLAGS) Agente.cpp -o $@ $(LDFLAGS)
 
 $(BUILDDIR)/%.o: %.cpp | $(BUILDDIR)
 	$(CXX) $(CXXFLAGS) -MMD -MP -c $< -o $@
@@ -35,6 +40,6 @@ run: $(BIN)
 	./$(BIN) $(or $(PUERTO),8080)
 
 clean:
-	rm -rf $(BUILDDIR) $(BIN)
+	rm -rf $(BUILDDIR) $(BIN) $(BIN_AGENTE)
 
 -include $(OBJETOS:.o=.d)
