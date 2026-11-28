@@ -367,3 +367,50 @@ std::vector<ProductoTexto> Almacenamiento::listar_productos(const std::string& n
     }
     return resultado;
 }
+
+bool Almacenamiento::borrar_bodega(const std::string& nombre_bodega) {
+    std::lock_guard<std::mutex> lock(mtx);
+
+    int32_t bloque_dir; int pos_entrada; int32_t bloque_inodo;
+    if (!buscar_entrada_bodega(nombre_archivo(nombre_bodega), bloque_dir, pos_entrada, bloque_inodo)) {
+        return false;
+    }
+
+    // Liberar los bloques de datos y el i-node de la bodega
+    for (int32_t p : leer_punteros(bloque_inodo)) liberar_bloque(p);
+    liberar_bloque(bloque_inodo);
+
+    // Quitar la entrada del bloque de directorio
+    Bloque b;
+    leer_bloque(bloque_dir, b);
+    std::memset(&b.directorio.entradas[pos_entrada], 0, sizeof(EntradaDirectorio));
+    escribir_bloque(bloque_dir, b);
+
+    // Si el bloque de directorio quedo vacio, devolverlo y quitarlo de la raiz
+    bool vacio = true;
+    for (int i = 0; i < ENTRADAS_POR_BLOQUE; i++) {
+        if (b.directorio.entradas[i].nombre_bodega[0] != '\0') { vacio = false; break; }
+    }
+    if (vacio) {
+        std::vector<int32_t> dirs = leer_punteros(BLOQUE_RAIZ);
+        dirs.erase(std::remove(dirs.begin(), dirs.end(), bloque_dir), dirs.end());
+        escribir_punteros(BLOQUE_RAIZ, dirs);
+        liberar_bloque(bloque_dir);
+    }
+
+    BloqueControl control = leer_control();
+    control.cantidad_bodegas--;
+    escribir_control(control);
+    return true;
+}
+
+std::map<std::string, std::vector<std::string>> Almacenamiento::categorias() {
+    std::map<std::string, std::vector<std::string>> resultado;
+    for (const std::string& bodega : listar_bodegas()) {
+        for (const ProductoTexto& p : listar_productos(bodega)) {
+            std::vector<std::string>& donde = resultado[p.categoria];
+            if (std::find(donde.begin(), donde.end(), bodega) == donde.end()) donde.push_back(bodega);
+        }
+    }
+    return resultado;
+}

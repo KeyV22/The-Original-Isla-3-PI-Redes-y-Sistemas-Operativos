@@ -8,6 +8,7 @@
 #include <sstream>
 #include <cstring>
 #include "bloques.hpp"
+#include <map>
 
 struct ProductoTexto {
     std::string bodega;
@@ -35,6 +36,12 @@ public:
 
     // Busca y elimina el primer producto que coincida con nombre_bodega mas producto
     bool extraer_producto(const std::string& nombre_bodega,const std::string& nombre_producto);
+
+    // Borra una bodega: libera sus bloques y su i-node y quita su entrada del directorio
+    bool borrar_bodega(const std::string& nombre_bodega);
+
+    // Cada categoria con las bodegas que la tienen (lo que se le responde al intermediario)
+    std::map<std::string, std::vector<std::string>> categorias();
 
     // Utilidades para ver el estado del archivo
     std::vector<std::string> listar_bodegas();
