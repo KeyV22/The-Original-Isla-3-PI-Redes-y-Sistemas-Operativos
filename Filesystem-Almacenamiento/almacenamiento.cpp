@@ -1,4 +1,5 @@
 #include "almacenamiento.hpp"
+#include <algorithm>
 
 // Sentinela para "no hay bloque siguiente" / "no hay bloque de datos".
 // Se usa -1 (en vez de 0xFFFFFFFF) porque los campos son int32_t con signo:
@@ -145,12 +146,13 @@ bool Almacenamiento::buscar_entrada_bodega(const std::string& nombre_bodega, int
 bool Almacenamiento::crear_bodega(const std::string& nombre_bodega) {
     std::lock_guard<std::mutex> lock(mtx);
 
-    if (nombre_bodega.empty() || nombre_bodega.size() >= (size_t)TAM_NOMBRE_BODEGA) {
-        return false; // no cabe en el campo fijo
+    const std::string archivo_nombre = nombre_archivo(nombre_bodega);
+    if (nombre_bodega.empty() || archivo_nombre.size() >= (size_t)TAM_NOMBRE_BODEGA) {
+        return false; // no cabe en el campo fijo (30 caracteres con el .txt)
     }
 
     int32_t bloque_dir_existente; int pos_existente; int32_t datos_existente;
-    if (buscar_entrada_bodega(nombre_bodega, bloque_dir_existente, pos_existente, datos_existente)) {
+    if (buscar_entrada_bodega(archivo_nombre, bloque_dir_existente, pos_existente, datos_existente)) {
         return false; // ya existe: no puede haber dos nombres iguales
     }
 
@@ -188,17 +190,13 @@ bool Almacenamiento::crear_bodega(const std::string& nombre_bodega) {
         if (bloque_datos != BLOQUE_INVALIDO) liberar_bloque(bloque_datos);
         return false;
     }
-    Bloque datos;
-    datos.datos.encabezado.tipo_bloque = TIPO_DATOS;
-    datos.datos.encabezado.bloque_siguiente = BLOQUE_INVALIDO;
-    datos.datos.encabezado.cantidad_usada = 0;
-    escribir_bloque(bloque_datos, datos);
+    
     escribir_punteros(bloque_inodo, std::vector<int32_t>{bloque_datos});
 
     // Escribir la entrada en el bloque de directorio
     EntradaDirectorio& e = b.directorio.entradas[pos_libre];
     std::memset(e.nombre_bodega, 0, TAM_NOMBRE_BODEGA);
-    std::memcpy(e.nombre_bodega, nombre_bodega.data(), nombre_bodega.size());
+    std::memcpy(e.nombre_bodega, archivo_nombre.data(), archivo_nombre.size());
     e.bloque_inodo = (uint16_t)bloque_inodo;
     escribir_bloque(indice, b);
 
@@ -209,20 +207,74 @@ bool Almacenamiento::crear_bodega(const std::string& nombre_bodega) {
     return true;
 }
 
+//agrega el .txt
+std::string Almacenamiento::nombre_archivo(const std::string& bodega) {
+    return bodega + ".txt";
+}
+
+//junta los bloques en un std::string. Se detiene en el primer byte 0.
+// Si un bloque sí está lleno, sigue con el siguiente:
+std::string Almacenamiento::leer_contenido(const std::vector<int32_t>& punteros) {
+    std::string texto;
+    for (int32_t p : punteros) {
+        Bloque b;
+        leer_bloque(p, b);
+        size_t n = strnlen(b.datos.texto, TAM_BLOQUE);
+        texto.append(b.datos.texto, n);
+        if (n < (size_t)TAM_BLOQUE) break;      // hay un 0: aqui termina el contenido
+    }
+    return texto;
+}
+
+//calcula cuántos bloques hacen falta, pide los que falten, libera los que sobren, y escribe el texto en pedazos de 256 bytes.
+bool Almacenamiento::escribir_contenido(int32_t bloque_inodo, std::vector<int32_t>& punteros, const std::string& texto) {
+    size_t necesarios = (texto.size() + TAM_BLOQUE - 1) / TAM_BLOQUE;
+    if (necesarios == 0) necesarios = 1;                    // la bodega siempre tiene un bloque
+    if (necesarios > (size_t)PUNTEROS_INODO) return false;  // no cabe en 128 bloques
+
+    std::vector<int32_t> original = punteros;
+    std::vector<int32_t> pedidos;
+    while (punteros.size() < necesarios) {
+        int32_t nuevo = obtener_bloque_libre();
+        if (nuevo == BLOQUE_INVALIDO) {                     // archivo lleno: deshacer
+            for (int32_t p : pedidos) liberar_bloque(p);
+            punteros = original;
+            return false;
+        }
+        pedidos.push_back(nuevo);
+        punteros.push_back(nuevo);
+    }
+    while (punteros.size() > necesarios) {                  // sobran bloques: liberarlos
+        liberar_bloque(punteros.back());
+        punteros.pop_back();
+    }
+
+    for (size_t i = 0; i < punteros.size(); i++) {
+        Bloque b;                                           // en ceros: el relleno es el fin
+        size_t desde = i * TAM_BLOQUE;
+        if (desde < texto.size()) {
+            size_t n = std::min((size_t)TAM_BLOQUE, texto.size() - desde);
+            std::memcpy(b.datos.texto, texto.data() + desde, n);
+        }
+        escribir_bloque(punteros[i], b);
+    }
+    return escribir_punteros(bloque_inodo, punteros);
+}
 // ---------------------------------------------------------------------
 // Registros de producto (texto delimitado por ':' dentro del bloque)
 // ---------------------------------------------------------------------
 
-std::string Almacenamiento::armar_registro(const std::string& bodega, const std::string& categoria,const std::string& producto, const std::string& cantidad,const std::string& precio) {
-    return bodega + ":" + categoria + ":" + producto + ":" + cantidad + ":" + precio;
+std::string Almacenamiento::armar_registro(const std::string& categoria,const std::string& producto, const std::string& cantidad,const std::string& precio) {
+    return categoria + ":" + producto + ":" + cantidad + ":" + precio;
 }
 
-ProductoTexto Almacenamiento::parsear_registro(const std::string& registro) {
+ProductoTexto Almacenamiento::parsear_registro(const std::string& registro, const std::string& bodega) {
     ProductoTexto p;
-    std::string* campos[5] = {&p.bodega, &p.categoria, &p.producto, &p.cantidad, &p.precio};
+    p.bodega = bodega;
+    std::string* campos[4] = {&p.categoria, &p.producto, &p.cantidad, &p.precio};
     size_t inicio = 0;
-    for (int i = 0; i < 5; i++) {
-        size_t fin = (i < 4) ? registro.find(':', inicio) : registro.size();
+    for (int i = 0; i < 4; i++) {
+        size_t fin = (i < 3) ? registro.find(':', inicio) : registro.size();
         if (fin == std::string::npos) fin = registro.size();
         *campos[i] = registro.substr(inicio, fin - inicio);
         inicio = fin + 1;
@@ -230,102 +282,46 @@ ProductoTexto Almacenamiento::parsear_registro(const std::string& registro) {
     return p;
 }
 
-// Insertar / extraer productos
-
+//Antes buscaba el último bloque y metía la línea ahí. Ahora lee todo, agrega la línea al final y reescribe. Rechaza campos con : o salto de línea, porque romperían el formato
 bool Almacenamiento::insertar_producto(const std::string& nombre_bodega, const std::string& categoria,const std::string& producto, const std::string& cantidad,const std::string& precio) {
     std::lock_guard<std::mutex> lock(mtx);
     int32_t bloque_dir; int pos_entrada; int32_t bloque_inodo;
-    if (!buscar_entrada_bodega(nombre_bodega, bloque_dir, pos_entrada, bloque_inodo)) {
+    if (!buscar_entrada_bodega(nombre_archivo(nombre_bodega), bloque_dir, pos_entrada, bloque_inodo)) {
         return false; // la bodega no existe
     }
 
-    std::string registro = armar_registro(nombre_bodega, categoria, producto, cantidad, precio) + "\n";
-    if (registro.size() > (size_t)TAM_TEXTO_DATOS) {
-        return false; // un solo registro no puede exceder el bloque
+    for (const std::string* campo : {&categoria, &producto, &cantidad, &precio}) {
+        if (campo->find_first_of(":\n") != std::string::npos) return false; // romperia el formato
     }
 
-    // El ultimo bloque de datos es el ultimo puntero del i-node
     std::vector<int32_t> punteros = leer_punteros(bloque_inodo);
-    if (punteros.empty()) return false;
-    int32_t indice = punteros.back();
-
-    Bloque b;
-    leer_bloque(indice, b);
-
-    int espacio_libre = TAM_TEXTO_DATOS - b.datos.encabezado.cantidad_usada;
-    if ((int)registro.size() <= espacio_libre) {
-        std::memcpy(b.datos.texto + b.datos.encabezado.cantidad_usada, registro.data(), registro.size());
-        b.datos.encabezado.cantidad_usada += (int32_t)registro.size();
-        escribir_bloque(indice, b);
-        return true;
-    }
-
-    // No cabe: pedir un bloque nuevo y anotarlo en el i-node
-    int32_t nuevo = obtener_bloque_libre();
-    Bloque nuevo_bloque;
-    nuevo_bloque.datos.encabezado.tipo_bloque = TIPO_DATOS;
-    nuevo_bloque.datos.encabezado.bloque_siguiente = BLOQUE_INVALIDO;
-    nuevo_bloque.datos.encabezado.cantidad_usada = (int32_t)registro.size();
-    std::memset(nuevo_bloque.datos.texto, 0, TAM_TEXTO_DATOS);
-    std::memcpy(nuevo_bloque.datos.texto, registro.data(), registro.size());
-    escribir_bloque(nuevo, nuevo_bloque);
-
-    punteros.push_back(nuevo);
-    if (!escribir_punteros(bloque_inodo, punteros)) {
-        liberar_bloque(nuevo);
-        return false;                    // esto si la bodega ya uso sus 128 bloques
-    }
-    return true;
+    std::string texto = leer_contenido(punteros) + armar_registro(categoria, producto, cantidad, precio) + "\n";
+    return escribir_contenido(bloque_inodo, punteros, texto);
 }
 
+//Lee el texto, busca la línea del producto, la borra del string y reescribe
 bool Almacenamiento::extraer_producto(const std::string& nombre_bodega, const std::string& nombre_producto) {
     std::lock_guard<std::mutex> lock(mtx);
 
     int32_t bloque_dir; int pos_entrada; int32_t bloque_inodo;
-    if (!buscar_entrada_bodega(nombre_bodega, bloque_dir, pos_entrada, bloque_inodo)) {
+    if (!buscar_entrada_bodega(nombre_archivo(nombre_bodega), bloque_dir, pos_entrada, bloque_inodo)) {
         return false;
     }
 
     std::vector<int32_t> punteros = leer_punteros(bloque_inodo);
+    std::string texto = leer_contenido(punteros);
 
-    for (size_t k = 0; k < punteros.size(); k++) {
-        int32_t indice = punteros[k];
-        Bloque b;
-        leer_bloque(indice, b);
-
-        int32_t usado = b.datos.encabezado.cantidad_usada;
-        int32_t pos = 0;
-        while (pos < usado) {
-            int32_t fin_linea = pos;
-            while (fin_linea < usado && b.datos.texto[fin_linea] != '\n') fin_linea++;
-            if (fin_linea >= usado) break;
-
-            std::string registro(b.datos.texto + pos, fin_linea - pos);
-            ProductoTexto p = parsear_registro(registro);
-
-            if (p.producto == nombre_producto) {
-                int32_t largo_linea = fin_linea - pos + 1; // incluye '\n'
-                int32_t resto = usado - fin_linea - 1;
-                std::memmove(b.datos.texto + pos, b.datos.texto + fin_linea + 1, resto);
-                std::memset(b.datos.texto + pos + resto, 0, largo_linea);
-                b.datos.encabezado.cantidad_usada -= largo_linea;
-
-                // Si el bloque quedo vacio y no es el primero de la bodega,
-                // se quita del i-node (compactando punteros) y se libera.
-                if (b.datos.encabezado.cantidad_usada == 0 && k != 0) {
-                    punteros.erase(punteros.begin() + k);
-                    escribir_punteros(bloque_inodo, punteros);
-                    liberar_bloque(indice);
-                } else {
-                    escribir_bloque(indice, b);
-                }
-                return true;
-            }
-
-            pos = fin_linea + 1;
+    size_t pos = 0;
+    while (pos < texto.size()) {
+        size_t fin = texto.find('\n', pos);
+        if (fin == std::string::npos) break;
+        ProductoTexto p = parsear_registro(texto.substr(pos, fin - pos), nombre_bodega);
+        if (p.producto == nombre_producto) {
+            texto.erase(pos, fin - pos + 1);                // quitar la linea
+            return escribir_contenido(bloque_inodo, punteros, texto);
         }
+        pos = fin + 1;
     }
-
     return false;
 }
 
@@ -344,8 +340,9 @@ std::vector<std::string> Almacenamiento::listar_bodegas() {
         for (int i = 0; i < ENTRADAS_POR_BLOQUE; i++) {
             const EntradaDirectorio& e = b.directorio.entradas[i];
             if (e.nombre_bodega[0] == '\0') continue;
-            size_t len = strnlen(e.nombre_bodega, TAM_NOMBRE_BODEGA);
-            resultado.emplace_back(e.nombre_bodega, len);
+            std::string nombre(e.nombre_bodega, strnlen(e.nombre_bodega, TAM_NOMBRE_BODEGA));
+            if (nombre.size() > 4 && nombre.compare(nombre.size() - 4, 4, ".txt") == 0) nombre.erase(nombre.size() - 4);
+            resultado.push_back(nombre);        // sin el .txt: Bodega-1
         }
     }
     return resultado;
@@ -356,27 +353,17 @@ std::vector<ProductoTexto> Almacenamiento::listar_productos(const std::string& n
     std::vector<ProductoTexto> resultado;
 
     int32_t bloque_dir; int pos_entrada; int32_t bloque_inodo;
-    if (!buscar_entrada_bodega(nombre_bodega, bloque_dir, pos_entrada, bloque_inodo)) {
+    if (!buscar_entrada_bodega(nombre_archivo(nombre_bodega), bloque_dir, pos_entrada, bloque_inodo)) {
         return resultado; // bodega inexistente -> lista vacia
     }
 
-    std::vector<int32_t> punteros = leer_punteros(bloque_inodo);
-
-    for (size_t k = 0; k < punteros.size(); k++) {
-        Bloque b;
-        leer_bloque(punteros[k], b);
-
-        int32_t usado = b.datos.encabezado.cantidad_usada;
-        int32_t pos = 0;
-        while (pos < usado) {
-            int32_t fin_linea = pos;
-            while (fin_linea < usado && b.datos.texto[fin_linea] != '\n') fin_linea++;
-            if (fin_linea >= usado) break;
-
-            std::string registro(b.datos.texto + pos, fin_linea - pos);
-            resultado.push_back(parsear_registro(registro));
-            pos = fin_linea + 1;
-        }
+    std::string texto = leer_contenido(leer_punteros(bloque_inodo));
+    size_t pos = 0;
+    while (pos < texto.size()) {
+        size_t fin = texto.find('\n', pos);
+        if (fin == std::string::npos) break;
+        resultado.push_back(parsear_registro(texto.substr(pos, fin - pos), nombre_bodega));
+        pos = fin + 1;
     }
     return resultado;
 }

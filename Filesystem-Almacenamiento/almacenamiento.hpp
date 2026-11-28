@@ -66,8 +66,17 @@ private:
     // Busca la entrada de una bodega en el directorio
     bool buscar_entrada_bodega(const std::string& nombre_bodega,int32_t& bloque_dir_out,int& pos_entrada_out,int32_t& bloque_inodo_out);
 
-    static std::string armar_registro(const std::string& bodega,const std::string& categoria,const std::string& producto,const std::string& cantidad,const std::string& precio);
+    // Contenido de una bodega: la union de sus bloques hasta el primer byte 0
+    std::string leer_contenido(const std::vector<int32_t>& punteros);
 
-    static ProductoTexto parsear_registro(const std::string& registro);
+    // Reescribe el contenido completo: pide o libera bloques segun haga falta
+    bool escribir_contenido(int32_t bloque_inodo, std::vector<int32_t>& punteros, const std::string& texto);
 
+    // Una linea de producto: categoria:producto:cantidad:precio
+    static std::string armar_registro(const std::string& categoria,const std::string& producto,const std::string& cantidad,const std::string& precio);
+
+    static ProductoTexto parsear_registro(const std::string& registro, const std::string& bodega);
+
+    // Cada bodega es un archivo: Bodega-1 se guarda como "Bodega-1.txt"
+    static std::string nombre_archivo(const std::string& bodega);
 };

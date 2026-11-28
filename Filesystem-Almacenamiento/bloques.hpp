@@ -4,7 +4,6 @@
 
 const int TAM_BLOQUE = 256;
 
-const int32_t TIPO_DATOS = 2;
 
 const int TOTAL_BLOQUES = 4096;
 const int BLOQUE_MAPA = 1;                  // el mapa ocupa los bloques 1 y 2
@@ -12,7 +11,6 @@ const int BLOQUES_MAPA = 2;
 const int BITS_POR_BLOQUE = TAM_BLOQUE * 8; // 2048
 const int BLOQUE_RAIZ = 3;                  // el numero de nuestra isla
 
-const int TAM_TEXTO_DATOS = 244;
 
 const int PUNTEROS_INODO = 128;   // el valor 0 significa "no hay mas"
 
@@ -28,12 +26,6 @@ struct BloqueControl {
     char relleno[248];
 };
 
-// Encabezado comun a directorio, datos y libre
-struct EncabezadoComun {
-    int32_t tipo_bloque;
-    int32_t bloque_siguiente;
-    int32_t cantidad_usada; // entradas validas o bytes usados 
-};
 
 struct EntradaDirectorio {
     char nombre_bodega[TAM_NOMBRE_BODEGA];
@@ -45,10 +37,10 @@ struct BloqueDirectorio {
     EntradaDirectorio entradas[ENTRADAS_POR_BLOQUE];
 };
 
-// Bloque 2 datos de una bodega
+// Bloque de datos: texto puro, sin encabezado. El contenido de una bodega es la union
+// de sus bloques en orden; termina en el primer byte 0.
 struct BloqueDatos {
-    EncabezadoComun encabezado;
-    char texto[TAM_TEXTO_DATOS];
+    char texto[TAM_BLOQUE];
 };
 
 
