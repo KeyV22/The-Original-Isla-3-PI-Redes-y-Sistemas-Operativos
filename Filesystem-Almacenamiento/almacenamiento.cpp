@@ -91,23 +91,16 @@ bool Almacenamiento::crear_archivo(const std::string& ruta) {
     Bloque vacio;
     for (int i = 0; i < TOTAL_BLOQUES; i++) escribir_bloque(i, vacio);
 
+    // Bloque 0 control
     BloqueControl control{};
     control.num_bloques_totales = TOTAL_BLOQUES;
-    control.primer_bloque_directorio = BLOQUE_RAIZ;
     control.cantidad_bodegas = 0;
     escribir_control(control);
 
-    for (int i = 0; i <= BLOQUE_RAIZ; i++) marcar_bloque(i, true);   // 0 control, 1-2 mapa, 3 directorio
+    // Bloques reservados: 0 control, 1-2 mapa de bits, 3 raiz
+    for (int i = 0; i <= BLOQUE_RAIZ; i++) marcar_bloque(i, true);
 
-    Bloque dir;
-    dir.directorio.encabezado.tipo_bloque = TIPO_DIRECTORIO;
-    dir.directorio.encabezado.bloque_siguiente = BLOQUE_INVALIDO;
-    dir.directorio.encabezado.cantidad_usada = 0;
-    for (int i = 0; i < MAX_ENTRADAS_DIR; i++) {
-        dir.directorio.entradas[i].nombre_bodega[0] = '\0';
-        dir.directorio.entradas[i].bloque_inodo = BLOQUE_INVALIDO;
-    }
-    escribir_bloque(BLOQUE_RAIZ, dir);
+    // Bloque 3: i-node de la raiz. Queda en ceros = sin bloques de directorio todavia
     return true;
 }
 
@@ -124,19 +117,15 @@ void Almacenamiento::cerrar_archivo() {
     if (archivo.is_open()) archivo.close();
 }
 
-// Directorio de bodegas libres
+// Antes seguia un cadena de bloques de directorio ahora lee los punteros de la raiz y recorre cada bloque de directorio
 bool Almacenamiento::buscar_entrada_bodega(const std::string& nombre_bodega, int32_t& bloque_dir_out, int& pos_entrada_out, int32_t& bloque_inodo_out) {
-    BloqueControl control = leer_control();
-    int32_t indice = control.primer_bloque_directorio;
-
-    while (indice != BLOQUE_INVALIDO) {
+    for (int32_t indice : leer_punteros(BLOQUE_RAIZ)) {
         Bloque b;
         leer_bloque(indice, b);
-        for (int i = 0; i < MAX_ENTRADAS_DIR; i++) {
+        for (int i = 0; i < ENTRADAS_POR_BLOQUE; i++) {
             const EntradaDirectorio& e = b.directorio.entradas[i];
             if (e.nombre_bodega[0] == '\0') continue;
-            // nombre_bodega puede no venir terminado en '\0' si ocupa
-            // exactamente TAM_NOMBRE_BODEGA caracteres.
+            // el nombre puede no terminar en '\0' si ocupa los 30 caracteres
             size_t len = strnlen(e.nombre_bodega, TAM_NOMBRE_BODEGA);
             if (len == nombre_bodega.size() &&
                 std::memcmp(e.nombre_bodega, nombre_bodega.data(), len) == 0) {
@@ -146,11 +135,13 @@ bool Almacenamiento::buscar_entrada_bodega(const std::string& nombre_bodega, int
                 return true;
             }
         }
-        indice = b.directorio.encabezado.bloque_siguiente;
     }
     return false;
 }
 
+//Primero busca un espacio libre en los bloques de directorio que ya existen. 
+// Si todos están llenos, o no hay ninguno, pide un bloque nuevo y lo anota en la raíz. 
+// Después crea el i-node y el primer bloque de datos de la bodega, y escribe la entrada
 bool Almacenamiento::crear_bodega(const std::string& nombre_bodega) {
     std::lock_guard<std::mutex> lock(mtx);
 
@@ -160,83 +151,58 @@ bool Almacenamiento::crear_bodega(const std::string& nombre_bodega) {
 
     int32_t bloque_dir_existente; int pos_existente; int32_t datos_existente;
     if (buscar_entrada_bodega(nombre_bodega, bloque_dir_existente, pos_existente, datos_existente)) {
-        return false; // ya existe
+        return false; // ya existe: no puede haber dos nombres iguales
     }
 
-    BloqueControl control = leer_control();
-
-    // Recorrer la cadena de directorio buscando un espacio libre
-    int32_t indice = control.primer_bloque_directorio;
-    int32_t ultimo_indice = indice;
-    Bloque b;
+    // Buscar una entrada libre en los bloques de directorio que ya existen
+    std::vector<int32_t> dirs = leer_punteros(BLOQUE_RAIZ);
+    int32_t indice = BLOQUE_INVALIDO;
     int pos_libre = -1;
-
-    while (true) {
-        leer_bloque(indice, b);
-        for (int i = 0; i < MAX_ENTRADAS_DIR; i++) {
-            if (b.directorio.entradas[i].nombre_bodega[0] == '\0') {
-                pos_libre = i;
-                break;
-            }
+    Bloque b;
+    for (int32_t d : dirs) {
+        leer_bloque(d, b);
+        for (int i = 0; i < ENTRADAS_POR_BLOQUE; i++) {
+            if (b.directorio.entradas[i].nombre_bodega[0] == '\0') { pos_libre = i; break; }
         }
-        if (pos_libre != -1) break;
-
-        ultimo_indice = indice;
-        if (b.directorio.encabezado.bloque_siguiente == BLOQUE_INVALIDO) {
-            // No hay espacio en ningún bloque de directorio existente:
-            // encadenar uno nuevo.
-            int32_t nuevo = obtener_bloque_libre();
-
-            Bloque nuevo_bloque;
-            nuevo_bloque.directorio.encabezado.tipo_bloque = TIPO_DIRECTORIO;
-            nuevo_bloque.directorio.encabezado.bloque_siguiente = BLOQUE_INVALIDO;
-            nuevo_bloque.directorio.encabezado.cantidad_usada = 0;
-            for (int i = 0; i < MAX_ENTRADAS_DIR; i++) {
-                nuevo_bloque.directorio.entradas[i].nombre_bodega[0] = '\0';
-                nuevo_bloque.directorio.entradas[i].bloque_inodo = BLOQUE_INVALIDO;
-            }
-            escribir_bloque(nuevo, nuevo_bloque);
-
-            // Enlazar el bloque anterior al nuevo (releer control por si
-            // obtener_bloque_libre lo modificó)
-            Bloque anterior;
-            leer_bloque(ultimo_indice, anterior);
-            anterior.directorio.encabezado.bloque_siguiente = nuevo;
-            escribir_bloque(ultimo_indice, anterior);
-
-            indice = nuevo;
-            b = nuevo_bloque;
-            pos_libre = 0;
-            break;
-        }
-        indice = b.directorio.encabezado.bloque_siguiente;
+        if (pos_libre != -1) { indice = d; break; }
     }
 
-    // Reservar el primer bloque de datos de la bodega, vacío
-    // Reservar el i-node de la bodega
-    int32_t bloque_inodo = obtener_bloque_libre();
+    // Todos llenos (o no hay ninguno): pedir otro bloque de directorio y anotarlo en la raiz
+    if (pos_libre == -1) {
+        indice = obtener_bloque_libre();
+        if (indice == BLOQUE_INVALIDO) return false;
+        dirs.push_back(indice);
+        if (!escribir_punteros(BLOQUE_RAIZ, dirs)) {
+            liberar_bloque(indice);
+            return false;
+        }
+        b = Bloque();
+        pos_libre = 0;
+    }
 
-    // Reservar el primer bloque de datos de la bodega, vacío
+    // Reservar el i-node de la bodega y su primer bloque de datos, vacio
+    int32_t bloque_inodo = obtener_bloque_libre();
     int32_t bloque_datos = obtener_bloque_libre();
+    if (bloque_inodo == BLOQUE_INVALIDO || bloque_datos == BLOQUE_INVALIDO) {
+        if (bloque_inodo != BLOQUE_INVALIDO) liberar_bloque(bloque_inodo);
+        if (bloque_datos != BLOQUE_INVALIDO) liberar_bloque(bloque_datos);
+        return false;
+    }
     Bloque datos;
     datos.datos.encabezado.tipo_bloque = TIPO_DATOS;
     datos.datos.encabezado.bloque_siguiente = BLOQUE_INVALIDO;
     datos.datos.encabezado.cantidad_usada = 0;
-    std::memset(datos.datos.texto, 0, TAM_TEXTO_DATOS);
     escribir_bloque(bloque_datos, datos);
-
-    // Escribir el i-node apuntando a ese primer bloque de datos
     escribir_punteros(bloque_inodo, std::vector<int32_t>{bloque_datos});
 
-    // Volver a leer el bloque de directorio y escribir la entrada
-    leer_bloque(indice, b);
-    std::memset(b.directorio.entradas[pos_libre].nombre_bodega, 0, TAM_NOMBRE_BODEGA);
-    std::memcpy(b.directorio.entradas[pos_libre].nombre_bodega, nombre_bodega.data(), nombre_bodega.size());
-    b.directorio.entradas[pos_libre].bloque_inodo = bloque_inodo;
-    b.directorio.encabezado.cantidad_usada++;
+    // Escribir la entrada en el bloque de directorio
+    EntradaDirectorio& e = b.directorio.entradas[pos_libre];
+    std::memset(e.nombre_bodega, 0, TAM_NOMBRE_BODEGA);
+    std::memcpy(e.nombre_bodega, nombre_bodega.data(), nombre_bodega.size());
+    e.bloque_inodo = (uint16_t)bloque_inodo;
     escribir_bloque(indice, b);
 
-    control = leer_control();
+    BloqueControl control = leer_control();
     control.cantidad_bodegas++;
     escribir_control(control);
 
@@ -367,23 +333,20 @@ bool Almacenamiento::extraer_producto(const std::string& nombre_bodega, const st
 // Consultas
 // ---------------------------------------------------------------------
 
+//Recorre los bloques de directorio de la raíz y junta los nombres
 std::vector<std::string> Almacenamiento::listar_bodegas() {
     std::lock_guard<std::mutex> lock(mtx);
     std::vector<std::string> resultado;
 
-    BloqueControl control = leer_control();
-    int32_t indice = control.primer_bloque_directorio;
-
-    while (indice != BLOQUE_INVALIDO) {
+    for (int32_t indice : leer_punteros(BLOQUE_RAIZ)) {
         Bloque b;
         leer_bloque(indice, b);
-        for (int i = 0; i < MAX_ENTRADAS_DIR; i++) {
+        for (int i = 0; i < ENTRADAS_POR_BLOQUE; i++) {
             const EntradaDirectorio& e = b.directorio.entradas[i];
             if (e.nombre_bodega[0] == '\0') continue;
             size_t len = strnlen(e.nombre_bodega, TAM_NOMBRE_BODEGA);
             resultado.emplace_back(e.nombre_bodega, len);
         }
-        indice = b.directorio.encabezado.bloque_siguiente;
     }
     return resultado;
 }
