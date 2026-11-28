@@ -61,9 +61,7 @@ private:
     // Lee todos los punteros a bloques de datos de un i-node (directos + indirectos), en orden
     std::vector<int32_t> leer_punteros(int32_t indice_inodo);
 
-    // Reescribe la lista completa de punteros de un i-node
-    // Pide o libera bloques indirectos
-    void escribir_punteros(int32_t indice_inodo, const std::vector<int32_t>& punteros);
+    bool escribir_punteros(int32_t indice_inodo, const std::vector<int32_t>& punteros);
 
     // Busca la entrada de una bodega en el directorio
     bool buscar_entrada_bodega(const std::string& nombre_bodega,int32_t& bloque_dir_out,int& pos_entrada_out,int32_t& bloque_inodo_out);

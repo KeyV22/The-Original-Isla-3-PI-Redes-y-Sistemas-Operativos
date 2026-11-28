@@ -64,77 +64,21 @@ std::vector<int32_t> Almacenamiento::leer_punteros(int32_t indice_inodo) {
     std::vector<int32_t> v;
     Bloque bi;
     leer_bloque(indice_inodo, bi);
-    int32_t n = bi.inodo.cantidad_bloques_datos;
-
-    for (int i = 0; i < NUM_DIRECTOS && i < n; i++) {
-        v.push_back(bi.inodo.directos[i]);
-    }
-
-    int32_t c = bi.inodo.indirecto;
-    while (c != BLOQUE_INVALIDO && (int32_t)v.size() < n) {
-        Bloque t;
-        leer_bloque(c, t);
-        for (int s = 0; s < t.indirecto.encabezado.cantidad_usada; s++) {
-            v.push_back(t.indirecto.punteros[s]);
-        }
-        c = t.indirecto.encabezado.bloque_siguiente;
+    for (int i = 0; i < PUNTEROS_INODO && bi.inodo.punteros[i] != 0; i++) {
+        v.push_back(bi.inodo.punteros[i]);
     }
     return v;
 }
 
-void Almacenamiento::escribir_punteros(int32_t indice_inodo, const std::vector<int32_t>& v) {
-    int32_t n = (int32_t)v.size();
-
-    Bloque bi;
-    leer_bloque(indice_inodo, bi);
-
-    // Cadena de bloques indirectos que ya existe
-    std::vector<int32_t> ind;
-    int32_t c = bi.inodo.indirecto;
-    while (c != BLOQUE_INVALIDO) {
-        Bloque t;
-        leer_bloque(c, t);
-        ind.push_back(c);
-        c = t.indirecto.encabezado.bloque_siguiente;
-    }
-
-    // Cuantos bloques indirectos hacen falta
-    int32_t restantes = (n > NUM_DIRECTOS) ? (n - NUM_DIRECTOS) : 0;
-    size_t necesarios = (restantes + PUNTEROS_POR_INDIRECTO - 1) / PUNTEROS_POR_INDIRECTO;
-
-    while (ind.size() > necesarios) {          // liberarlos
-        liberar_bloque(ind.back());
-        ind.pop_back();
-    }
-    while (ind.size() < necesarios) {          // pedir libres o nuevos
-        ind.push_back(obtener_bloque_libre());
-    }
-
-    // Escribir cada bloque indirecto
-    for (size_t j = 0; j < ind.size(); j++) {
-        Bloque t;
-        t.indirecto.encabezado.tipo_bloque = TIPO_INDIRECTO;
-        t.indirecto.encabezado.bloque_siguiente = (j + 1 < ind.size()) ? ind[j + 1] : BLOQUE_INVALIDO;
-
-        int32_t inicio = NUM_DIRECTOS + (int32_t)j * PUNTEROS_POR_INDIRECTO;
-        int32_t cant = n - inicio;
-        if (cant > PUNTEROS_POR_INDIRECTO) cant = PUNTEROS_POR_INDIRECTO;
-        t.indirecto.encabezado.cantidad_usada = cant;
-
-        for (int s = 0; s < PUNTEROS_POR_INDIRECTO; s++) {
-            t.indirecto.punteros[s] = (s < cant) ? v[inicio + s] : BLOQUE_INVALIDO;
-        }
-        escribir_bloque(ind[j], t);
-    }
-
-    // Escribir el i-node
-    bi.inodo.cantidad_bloques_datos = n;
-    for (int i = 0; i < NUM_DIRECTOS; i++) {
-        bi.inodo.directos[i] = (i < n) ? v[i] : BLOQUE_INVALIDO;
-    }
-    bi.inodo.indirecto = ind.empty() ? BLOQUE_INVALIDO : ind[0];
+bool Almacenamiento::escribir_punteros(int32_t indice_inodo, const std::vector<int32_t>& v) {
+    if (v.size() > (size_t)PUNTEROS_INODO) return false;
+    Bloque bi;                                  // en ceros: el 0 marca el final
+    for (size_t i = 0; i < v.size(); i++) bi.inodo.punteros[i] = (uint16_t)v[i];
     escribir_bloque(indice_inodo, bi);
+    return true;
 }
+
+
 
  
 // Crear / abrir / cerrar archivo
@@ -282,15 +226,7 @@ bool Almacenamiento::crear_bodega(const std::string& nombre_bodega) {
     escribir_bloque(bloque_datos, datos);
 
     // Escribir el i-node apuntando a ese primer bloque de datos
-    Bloque inodo;
-    inodo.inodo.encabezado.tipo_bloque = TIPO_INODO;
-    inodo.inodo.encabezado.bloque_siguiente = BLOQUE_INVALIDO;
-    inodo.inodo.encabezado.cantidad_usada = 0;
-    inodo.inodo.cantidad_bloques_datos = 1;
-    for (int i = 0; i < NUM_DIRECTOS; i++) inodo.inodo.directos[i] = BLOQUE_INVALIDO;
-    inodo.inodo.directos[0] = bloque_datos;
-    inodo.inodo.indirecto = BLOQUE_INVALIDO;
-    escribir_bloque(bloque_inodo, inodo);
+    escribir_punteros(bloque_inodo, std::vector<int32_t>{bloque_datos});
 
     // Volver a leer el bloque de directorio y escribir la entrada
     leer_bloque(indice, b);
@@ -369,8 +305,10 @@ bool Almacenamiento::insertar_producto(const std::string& nombre_bodega, const s
     escribir_bloque(nuevo, nuevo_bloque);
 
     punteros.push_back(nuevo);
-    escribir_punteros(bloque_inodo, punteros);
-
+    if (!escribir_punteros(bloque_inodo, punteros)) {
+        liberar_bloque(nuevo);
+        return false;                    // esto si la bodega ya uso sus 128 bloques
+    }
     return true;
 }
 
