@@ -50,6 +50,8 @@ private:
     BloqueControl leer_control();
     void escribir_control(const BloqueControl& control);
 
+    void marcar_bloque(int32_t indice, bool ocupado);
+
     // Devuelve el indice de un bloque disponible
     int32_t obtener_bloque_libre();
 
@@ -69,4 +71,5 @@ private:
     static std::string armar_registro(const std::string& bodega,const std::string& categoria,const std::string& producto,const std::string& cantidad,const std::string& precio);
 
     static ProductoTexto parsear_registro(const std::string& registro);
+
 };

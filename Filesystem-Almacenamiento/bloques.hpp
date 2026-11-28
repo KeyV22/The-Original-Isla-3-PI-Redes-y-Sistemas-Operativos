@@ -4,11 +4,16 @@
 
 const int TAM_BLOQUE = 256;
 
-const int32_t TIPO_LIBRE = 0;
 const int32_t TIPO_DIRECTORIO = 1;
 const int32_t TIPO_DATOS = 2;
 const int32_t TIPO_INODO = 3;
 const int32_t TIPO_INDIRECTO = 4;
+
+const int TOTAL_BLOQUES = 4096;
+const int BLOQUE_MAPA = 1;                  // el mapa ocupa los bloques 1 y 2
+const int BLOQUES_MAPA = 2;
+const int BITS_POR_BLOQUE = TAM_BLOQUE * 8; // 2048
+const int BLOQUE_RAIZ = 3;                  // el numero de nuestra isla
 
 const int NUM_DIRECTOS = 10;
 const int PUNTEROS_POR_INDIRECTO = 61;
@@ -23,10 +28,8 @@ const int TAM_TEXTO_DATOS = 244;
 struct BloqueControl {
     int32_t num_bloques_totales;
     int32_t primer_bloque_directorio;
-    int32_t primer_bloque_libre;
-    int32_t cantidad_bloques_libres;
     int32_t cantidad_bodegas;
-    char relleno[236];
+    char relleno[244];
 };
 
 // Encabezado comun a directorio, datos y libre
@@ -54,11 +57,6 @@ struct BloqueDatos {
     char texto[TAM_TEXTO_DATOS];
 };
 
-// Bloque tipo 0: libre
-struct BloqueLibre {
-    EncabezadoComun encabezado;
-    char sin_usar[TAM_TEXTO_DATOS];
-};
 
 // Bloque 3 i-node de una bodega
 struct BloqueInodo {
@@ -81,7 +79,6 @@ union Bloque {
     BloqueControl control;
     BloqueDirectorio directorio;
     BloqueDatos datos;
-    BloqueLibre libre;
     BloqueInodo inodo;
     BloqueIndirecto indirecto;
     char raw[TAM_BLOQUE];
@@ -94,6 +91,5 @@ union Bloque {
 static_assert(sizeof(BloqueControl) == TAM_BLOQUE, "BloqueControl debe medir 256 bytes");
 static_assert(sizeof(BloqueDirectorio) == TAM_BLOQUE, "BloqueDirectorio debe medir 256 bytes");
 static_assert(sizeof(BloqueDatos) == TAM_BLOQUE, "BloqueDatos debe medir 256 bytes");
-static_assert(sizeof(BloqueLibre) == TAM_BLOQUE, "BloqueLibre debe medir 256 bytes");
 static_assert(sizeof(BloqueInodo) == TAM_BLOQUE, "BloqueInodo debe medir 256 bytes");
 static_assert(sizeof(BloqueIndirecto) == TAM_BLOQUE, "BloqueIndirecto debe medir 256 bytes");

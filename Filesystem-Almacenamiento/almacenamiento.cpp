@@ -26,50 +26,38 @@ void Almacenamiento::escribir_control(const BloqueControl& control) {
     escribir_bloque(0, b);
 }
 
-
-// Gestión de bloques libres
-// ---------------------------------------------------------------------
-// El archivo no tiene un tope fijo de bloques: si la lista de libres está
-// vacía, simplemente se agrega un bloque nuevo al final del archivo. Así
-// el almacenamiento crece bajo demanda en vez de estar limitado a los
-// bloques reservados al crear el archivo.
+void Almacenamiento::marcar_bloque(int32_t indice, bool ocupado) {
+    int m = indice / BITS_POR_BLOQUE;
+    int dentro = indice % BITS_POR_BLOQUE;
+    Bloque mapa;
+    leer_bloque(BLOQUE_MAPA + m, mapa);
+    if (ocupado) mapa.raw[dentro / 8] |= (1 << (dentro % 8));
+    else         mapa.raw[dentro / 8] &= ~(1 << (dentro % 8));
+    escribir_bloque(BLOQUE_MAPA + m, mapa);
+}
 
 int32_t Almacenamiento::obtener_bloque_libre() {
-    BloqueControl control = leer_control();
-
-    if (control.primer_bloque_libre != BLOQUE_INVALIDO) {
-        // Reutilizar el primero de la lista de libres
-        int32_t indice = control.primer_bloque_libre;
-        Bloque b;
-        leer_bloque(indice, b);
-        control.primer_bloque_libre = b.libre.encabezado.bloque_siguiente;
-        control.cantidad_bloques_libres--;
-        escribir_control(control);
-        return indice;
+    for (int m = 0; m < BLOQUES_MAPA; m++) {
+        Bloque mapa;
+        leer_bloque(BLOQUE_MAPA + m, mapa);
+        for (int byte = 0; byte < TAM_BLOQUE; byte++) {
+            unsigned char v = (unsigned char)mapa.raw[byte];
+            if (v == 0xFF) continue;
+            for (int bit = 0; bit < 8; bit++) {
+                if (v & (1 << bit)) continue;
+                int32_t indice = m * BITS_POR_BLOQUE + byte * 8 + bit;
+                marcar_bloque(indice, true);
+                Bloque vacio;                      // el bloque entregado queda en ceros
+                escribir_bloque(indice, vacio);
+                return indice;
+            }
+        }
     }
-
-    // No hay bloques libres: extender el archivo con uno nuevo al final
-    int32_t indice = control.num_bloques_totales;
-    control.num_bloques_totales++;
-    escribir_control(control);
-
-    Bloque vacio; // el constructor de Bloque ya deja todo en cero
-    escribir_bloque(indice, vacio);
-    return indice;
+    return BLOQUE_INVALIDO;                        // archivo lleno
 }
 
 void Almacenamiento::liberar_bloque(int32_t indice) {
-    BloqueControl control = leer_control();
-
-    Bloque b;
-    b.libre.encabezado.tipo_bloque = TIPO_LIBRE;
-    b.libre.encabezado.bloque_siguiente = control.primer_bloque_libre;
-    b.libre.encabezado.cantidad_usada = 0;
-    escribir_bloque(indice, b);
-
-    control.primer_bloque_libre = indice;
-    control.cantidad_bloques_libres++;
-    escribir_control(control);
+    marcar_bloque(indice, false);
 }
 
 std::vector<int32_t> Almacenamiento::leer_punteros(int32_t indice_inodo) {
@@ -156,19 +144,17 @@ bool Almacenamiento::crear_archivo(const std::string& ruta) {
 
     // std::ios::trunc crea el archivo si no existe, o lo vacía si existe
     archivo.open(ruta, std::ios::in | std::ios::out | std::ios::binary | std::ios::trunc);
-    if (!archivo.is_open()) return false;
+    Bloque vacio;
+    for (int i = 0; i < TOTAL_BLOQUES; i++) escribir_bloque(i, vacio);
 
-    // Bloque 0: control. Arranca con solo el bloque de control (0) y el
-    // primer bloque de directorio (1) ya reservados.
     BloqueControl control{};
-    control.num_bloques_totales = 2;
-    control.primer_bloque_directorio = 1;
-    control.primer_bloque_libre = BLOQUE_INVALIDO;
-    control.cantidad_bloques_libres = 0;
+    control.num_bloques_totales = TOTAL_BLOQUES;
+    control.primer_bloque_directorio = BLOQUE_RAIZ;
     control.cantidad_bodegas = 0;
     escribir_control(control);
 
-    //Primer Bloque es directorio vacío
+    for (int i = 0; i <= BLOQUE_RAIZ; i++) marcar_bloque(i, true);   // 0 control, 1-2 mapa, 3 directorio
+
     Bloque dir;
     dir.directorio.encabezado.tipo_bloque = TIPO_DIRECTORIO;
     dir.directorio.encabezado.bloque_siguiente = BLOQUE_INVALIDO;
@@ -177,10 +163,8 @@ bool Almacenamiento::crear_archivo(const std::string& ruta) {
         dir.directorio.entradas[i].nombre_bodega[0] = '\0';
         dir.directorio.entradas[i].bloque_inodo = BLOQUE_INVALIDO;
     }
-
-    escribir_bloque(1, dir);
+    escribir_bloque(BLOQUE_RAIZ, dir);
     return true;
-    //return abrir_archivo(ruta)
 }
 
 bool Almacenamiento::abrir_archivo(const std::string& ruta) {
