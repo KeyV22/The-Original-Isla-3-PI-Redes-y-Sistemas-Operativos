@@ -12,20 +12,13 @@
 #include "Broadcasts.hpp"
 #include <csignal>
 
-// Valida el registro antes de insertarlo "bodega:categoria:producto:cantidad:precio")
+// Valida el registro antes de insertarlo (los campos no pueden llevar ":" ni saltos de linea)
 static bool Insertar( Almacenamiento & almacen, const std::string & bodega,const std::string & categoria, const std::string & producto,const std::string & cantidad, const std::string & precio ) {
    for ( const std::string * campo : { &bodega, &categoria, &producto, &cantidad, &precio } ) {
       if ( campo->find_first_of( ":\n" ) != std::string::npos ) {
          std::cerr << "Campo con ':' o salto de linea no permitido: " << *campo << "\n";
          return false;
       }
-   }
-
-   // bodega:categoria:producto:cantidad:precio
-   size_t largo = bodega.size() + categoria.size() + producto.size()+ cantidad.size() + precio.size() + 5;
-   if ( largo > (size_t)TAM_TEXTO_DATOS ) {
-      std::cerr << "Registro de " << largo << " bytes excede " << TAM_TEXTO_DATOS<< ": " << producto << "\n";
-      return false;
    }
 
    return almacen.insertar_producto( bodega, categoria, producto, cantidad, precio );

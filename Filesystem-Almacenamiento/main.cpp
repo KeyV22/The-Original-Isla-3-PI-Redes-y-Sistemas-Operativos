@@ -11,8 +11,8 @@ struct ProductoReal {
 
 const ProductoReal CATALOGO[] = {
     // Alimentos y bebidas (15)
-    {"Alimentos y bebidas", "arroz", 1500},
-    {"Alimentos y bebidas", "frijoles", 1300},
+    {"Alimentos y bebidas", "4leches", 1500},
+    {"Alimentos y bebidas", "frijolesVencidos", 1300},
     {"Alimentos y bebidas", "azucar", 1100},
     {"Alimentos y bebidas", "cafe", 3800},
     {"Alimentos y bebidas", "leche", 1050},
@@ -21,18 +21,18 @@ const ProductoReal CATALOGO[] = {
     {"Alimentos y bebidas", "banano", 900},
     {"Alimentos y bebidas", "manzana", 300},
     {"Alimentos y bebidas", "naranja", 250},
-    {"Alimentos y bebidas", "atun", 1250},
+    {"Alimentos y bebidas", "atunViejo", 1250},
     {"Alimentos y bebidas", "aceite de oliva", 6500},
     {"Alimentos y bebidas", "pasta", 950},
-    {"Alimentos y bebidas", "jugo de naranja", 1700},
+    {"Alimentos y bebidas", "jugo de naranja Agria", 1700},
     {"Alimentos y bebidas", "galletas", 1400},
     // Salud y belleza (12)
-    {"Salud y belleza", "shampoo", 3500},
+    {"Salud y belleza", "shampoo Con Instrucciones", 3500},
     {"Salud y belleza", "acondicionador", 3600},
     {"Salud y belleza", "jabon de manos", 1900},
     {"Salud y belleza", "crema dental", 1600},
     {"Salud y belleza", "cepillo de dientes", 1200},
-    {"Salud y belleza", "desodorante", 2400},
+    {"Salud y belleza", "desodorante Rexona", 2400},
     {"Salud y belleza", "perfume", 25000},
     {"Salud y belleza", "protector solar", 9800},
     {"Salud y belleza", "crema hidratante", 5500},
@@ -58,7 +58,7 @@ const ProductoReal CATALOGO[] = {
     {"Electronica", "mouse", 7500},
     {"Electronica", "audifonos", 15000},
     {"Electronica", "cargador USB", 6500},
-    {"Electronica", "cable HDMI", 5000},
+    {"Electronica", "cable HDMI para proyectarse", 5000},
     {"Electronica", "baterias AA", 3200},
     {"Electronica", "bombillo LED", 2800},
     {"Electronica", "parlante bluetooth", 22000},
@@ -109,8 +109,8 @@ int main() {
         std::cout << "  " << prods[i].producto << " (" << prods[i].categoria<< ") cant=" << prods[i].cantidad << " precio=" << prods[i].precio << "\n";
 
     // Probar extraer
-    almacen.extraer_producto("Bodega-1", "arroz");
-    std::cout << "\nTras extraer 'arroz', Bodega-1 tiene "<< almacen.listar_productos("Bodega-1").size() << " productos\n";
+    /*almacen.extraer_producto("Bodega-1", "arroz");
+    std::cout << "\nTras extraer 'arroz', Bodega-1 tiene "<< almacen.listar_productos("Bodega-1").size() << " productos\n";*/
 
     almacen.cerrar_archivo();
     return 0;
