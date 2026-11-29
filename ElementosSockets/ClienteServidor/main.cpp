@@ -8,6 +8,7 @@
 #include "Producto.hpp"
 #include "Carrito.hpp"
 #include "Secundaria.hpp"
+#include "Administracion.hpp"
 
 static const int INTERVALO_BITACORA = 2000;
 
@@ -137,6 +138,7 @@ static void OpcionBitacora( Cliente & cliente, const char * host, const char * s
 int main( int argc, char * argv[] ) {
    const char * host = (argc > 1) ? argv[1] : "os.ecci.ucr.ac.cr";
    const char * servicio = (argc > 2) ? argv[2] : "http";
+   const char * puertoAgente = (argc > 3) ? argv[3] : "7080";   // agente de administracion de cada maquina
 
    Cliente cliente;
    bool salir = false;
@@ -149,7 +151,8 @@ int main( int argc, char * argv[] ) {
                 << "4. Servidores de productos registrados\n"
                 << "5. Tabla de rutas \n"
                 << "6. Bitácora de eventos\n"
-                << "7. Salir\n";
+                << "7. Administrar nodos (iniciar, apagar, reiniciar)\n"
+                << "8. Salir\n";
       int opcion;
       bool ok = LeerEntero( "Opcion: ", opcion );
       if ( !std::cin ) break;  
@@ -165,7 +168,8 @@ int main( int argc, char * argv[] ) {
          case 4: OpcionServidores( cliente, host, servicio ); break;
          case 5: OpcionRutas( cliente, host, servicio ); break;
          case 6: OpcionBitacora( cliente, host, servicio ); break;
-         case 7: salir = true; break;
+         case 7: MenuAdministracion( cliente, host, servicio, puertoAgente ); break;
+         case 8: salir = true; break;
          default: std::cout << "Opcion invalida.\n";
       }
    }

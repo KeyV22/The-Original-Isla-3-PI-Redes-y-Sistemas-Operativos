@@ -14,7 +14,7 @@ BIN_CLIENTE := cliente
 
 FUENTES_CLIENTE := main.cpp \
                     Cliente.cpp Producto.cpp Carrito.cpp \
-                    Vsocket.cpp Socket.cpp Secundaria.cpp
+                    Vsocket.cpp Socket.cpp Secundaria.cpp Administracion.cpp
 
 OBJETOS_CLIENTE := $(patsubst %.cpp,$(BUILDDIR)/%.o,$(FUENTES_CLIENTE))
 
