@@ -5,12 +5,11 @@ archivo dividido en bloques de 256 bytes) para guardar bodegas y sus
 productos, e insertar/extraer productos sobre el.
 
 ## Archivos
-
-- `bloques.h` - estructuras de los bloques (control, directorio, datos, libre)
-- `almacenamiento.h` / `almacenamiento.cpp` - logica para crear el archivo,
-  crear bodegas, insertar y extraer productos
-- `main.cpp` - programa de prueba: crea dos bodegas, inserta productos en
-  cada una, las lista, y extrae un producto
+- `bloques.hpp` - estructuras de los bloques (control, directorio, datos, i-node)
+- `almacenamiento.hpp` / `almacenamiento.cpp` - crear el archivo, crear y borrar bodegas, insertar y extraer productos, listar categorias
+- `filesystem.hpp`, `directorio.hpp`, `archivo.hpp` - las clases FileSystem, Directorio y Archivo
+- `main.cpp` - programa de prueba: crea dos bodegas, inserta productos, las lista y extrae un producto
+- `listar.cpp` - lista el contenido y extrae una categoria a un `.txt`
 
 ## Compilar
 
