@@ -29,6 +29,7 @@ class ServicioProductos {
       // Administracion remota: lista los nodos con el estado de su agente y les da ordenes
       virtual RespuestaServicio ListarNodos() const { return Error( 404, "No soportado" ); }
       virtual RespuestaServicio AdministrarNodo( const std::string &, const std::string & ) const { return Error( 404, "No soportado" ); }
+      virtual RespuestaServicio BitacoraNodo( const std::string & ) const { return Error( 404, "No soportado" ); }
 
       // Para rutas desconocidas, metodos no soportados, parametros mal formados, etc.
       RespuestaServicio Error( int codigo, const std::string & detalle ) const;

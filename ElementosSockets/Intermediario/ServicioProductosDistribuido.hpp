@@ -40,6 +40,7 @@ class ServicioProductosDistribuido : public ServicioProductos {
       RespuestaServicio ListarBitacora( const std::string & filtroTipo ) const override;
       RespuestaServicio ListarNodos() const override;
       RespuestaServicio AdministrarNodo( const std::string & nodo, const std::string & accion ) const override;
+      RespuestaServicio BitacoraNodo( const std::string & nodo ) const override;
    private:
       void Sondear() const;
       bool SondearServidor( const InfoServidor & s ) const;

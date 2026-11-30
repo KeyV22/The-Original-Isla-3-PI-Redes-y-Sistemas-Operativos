@@ -277,7 +277,18 @@ RespuestaServicio ServicioProductosDistribuido::ListarProductos( const std::stri
       }
       std::vector<InfoServidor> candidatos = registro.ServidoresDeCategoria( it.categoria );
       if ( candidatos.empty() ) {
-         validacion.AgregarError( "La categoria '" + it.categoria + "' no existe en ningun servidor activo" );
+         // Si algun servidor INACTIVO tenia la categoria, la bodega esta desconectada (503); si no, no existe (404)
+         bool desconectada = false;
+         for ( const InfoServidor & s : registro.Todos() ) {
+            for ( const std::string & c : s.categorias ) {
+               if ( IgualesSinMayusculas( c, it.categoria ) ) desconectada = true;
+            }
+         }
+         if ( desconectada ) {
+            validacion.AgregarError( "La categoria '" + it.categoria + "' esta en un servidor de productos desconectado", 503 );
+         } else {
+            validacion.AgregarError( "La categoria '" + it.categoria + "' no existe en ningun servidor activo", 404 );
+         }
          continue;
       }
 
@@ -308,9 +319,9 @@ RespuestaServicio ServicioProductosDistribuido::ListarProductos( const std::stri
       }
       if ( !asignado ) {
          if ( encontrado ) {
-            validacion.AgregarError( "Stock insuficiente para '" + it.descripcion + "' en los servidores activos" );
+            validacion.AgregarError( "Stock insuficiente para '" + it.descripcion + "' en los servidores activos", 409 );
          } else {
-            validacion.AgregarError( "El producto '" + it.descripcion + "' no existe en la categoria '" + it.categoria + "'" );
+            validacion.AgregarError( "El producto '" + it.descripcion + "' no existe en la categoria '" + it.categoria + "'", 404 );
          }
       }
    }
@@ -333,14 +344,14 @@ RespuestaServicio ServicioProductosDistribuido::ListarProductos( const std::stri
       if ( !r.ok ) {
          registro.MarcarInactivo( s.host, s.puerto );
          Bitacora::Registrar( "Servidor de productos INACTIVO: " + s.nombre + " (" + r.error + ")" );
-         resultado.AgregarError( "No se pudo contactar al servidor '" + s.nombre + "': sus productos NO se compraron" );
+         resultado.AgregarError( "No se pudo contactar al servidor '" + s.nombre + "': sus productos NO se compraron", 503 );
          continue;
       }
       if ( r.codigo != 200 ) {
          std::vector<std::string> errs = ParsearItemsLista( r.cuerpo );
          if ( errs.empty() ) errs.push_back( "El servidor respondio con codigo " + std::to_string( r.codigo ) );
          for ( const std::string & e : errs ) {
-            resultado.AgregarError( "[" + s.nombre + "] " + e );
+            resultado.AgregarError( "[" + s.nombre + "] " + e, 409 );   // el stock cambio entre la consulta y la compra
          }
          continue;
       }
@@ -373,5 +384,5 @@ RespuestaServicio ServicioProductosDistribuido::GenerarProforma( const std::vect
       return Error( 400, "La solicitud de proforma no contiene productos" );
    }
    Proforma p = ComprarConIslas( items );
-   return Construir( p.EsValida() ? 200 : 422, PaginasHtml::PaginaProforma( p ) );
+   return Construir( p.EsValida() ? 200 : p.CodigoError(), PaginasHtml::PaginaProforma( p ) );
 }

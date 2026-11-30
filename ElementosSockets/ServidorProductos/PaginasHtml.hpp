@@ -2,6 +2,7 @@
 #define PaginasHtml_hpp
 #include <vector>
 #include <string>
+#include <deque>
 #include "Producto.hpp"
 #include "Proforma.hpp"
 
@@ -13,6 +14,7 @@ class PaginasHtml {
       static std::string PaginaProforma( const Proforma & pf );
       static std::string PaginaError( int codigo, const std::string & detalle );
       static std::string PaginaCerrado();
+      static std::string PaginaBitacora( const std::deque<std::string> & lineas );
 
       static std::string Escapar( const std::string & texto );
       static std::string CodificarUrl( const std::string & texto );

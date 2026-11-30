@@ -93,7 +93,7 @@ static void OpcionComprar( Cliente & cliente, const char * host, const char * se
       std::string respuesta = cliente.Post( host, servicio, "/TicAmazon/proforma.php",ArmarCuerpoProforma( carrito.Items() ) );
       std::cout << "\nFactura confirmada por el servidor\n"<< ProformaATexto( respuesta ) << "\n";
    } catch ( const std::runtime_error & e ) {
-      std::cout << "No se pudo confirmar la factura con el servidor: " << e.what() << "\n";
+      MostrarErrorProforma( e );
    }
 }
 

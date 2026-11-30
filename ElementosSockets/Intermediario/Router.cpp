@@ -9,6 +9,7 @@ const std::string Router::RUTA_RUTAS = "/TicAmazon/rutas";
 const std::string Router::RUTA_REGISTRAR = "/TicAmazon/registrar";
 const std::string Router::RUTA_BITACORA = "/TicAmazon/bitacora";
 const std::string Router::RUTA_ADMIN = "/TicAmazon/admin";
+const std::string Router::RUTA_ADMIN_BITACORA = "/TicAmazon/admin/bitacora";
 
 static std::vector<std::string> Separar( const std::string & texto, char sep ) {
    std::vector<std::string> r;
@@ -70,12 +71,18 @@ RespuestaServicio Router::Despachar( const HttpRequest & req, ServicioProductos 
       return servicio.ListarNodos();
    }
 
+   // GET /TicAmazon/admin/bitacora?nodo=host:puerto -> bitacora de ese servidor de productos
+   if ( req.metodo == "GET" && req.ruta == RUTA_ADMIN_BITACORA ) {
+      auto it = req.query.find( "nodo" );
+      return servicio.BitacoraNodo( it == req.query.end() ? "" : it->second );
+   }
+
    if ( req.metodo == "POST" && req.ruta == RUTA_ADMIN ) {
       std::map<std::string, std::string> campos = HttpRequest::ParsearFormUrlEncoded( req.cuerpo );
       return servicio.AdministrarNodo( campos["nodo"], campos["accion"] );
    }
 
-   if ( req.ruta == RUTA_LISTADO || req.ruta == RUTA_PROFORMA || req.ruta == RUTA_SERVIDORES|| req.ruta == RUTA_RUTAS || req.ruta == RUTA_REGISTRAR || req.ruta == RUTA_BITACORA || req.ruta == RUTA_ADMIN ) {
+   if ( req.ruta == RUTA_LISTADO || req.ruta == RUTA_PROFORMA || req.ruta == RUTA_SERVIDORES|| req.ruta == RUTA_RUTAS || req.ruta == RUTA_REGISTRAR || req.ruta == RUTA_BITACORA || req.ruta == RUTA_ADMIN || req.ruta == RUTA_ADMIN_BITACORA ) {
       return servicio.Error( 405, "Metodo '" + req.metodo + "' no soportado en " + req.ruta );
    }
 

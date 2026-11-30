@@ -148,3 +148,9 @@ std::string PaginasHtml::PaginaProforma( const Proforma & pf ) {
 std::string PaginasHtml::PaginaError( int codigo, const std::string & detalle ) {
    return Inicio( "Error " + std::to_string( codigo ) ) + "<P>" + Escapar( detalle ) + "</P>\n" + Fin();
 }
+
+std::string PaginasHtml::PaginaBitacora( const std::deque<std::string> & lineas ) {
+   std::string texto;
+   for ( const std::string & l : lineas ) texto += Escapar( l ) + "\n";
+   return Inicio( "TicAmazon - Bitacora del servidor de productos" ) + "<PRE>" + texto + "</PRE>\n" + Fin();
+}

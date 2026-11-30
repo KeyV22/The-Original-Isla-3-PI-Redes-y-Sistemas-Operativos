@@ -77,6 +77,31 @@ static void OrdenarNodo( Cliente & cliente, const char * host, const char * serv
    }
 }
 
+static void VerBitacoraServidor( Cliente & cliente, const char * host, const char * servicio, const char * puertoAgente ) {
+   std::vector<NodoProductos> nodos;
+   if ( !ObtenerNodos( cliente, host, servicio, nodos ) ) return;
+   if ( nodos.empty() ) {
+      std::cout << "El intermediario no conoce servidores de productos.\n";
+      return;
+   }
+   MostrarNodos( cliente, host, puertoAgente, nodos );
+   int idx;
+   if ( !LeerEntero( "Elija el servidor de productos: ", idx ) || idx < 1 || idx > (int)nodos.size() ) {
+      std::cout << "Indice invalido.\n";
+      return;
+   }
+   try {
+      std::string html = cliente.Get( host, servicio, RUTA_ADMIN + "/bitacora?nodo=" + UrlEncode( nodos[idx - 1].nodo ) );
+      size_t ini = html.find( "<PRE>" );
+      size_t fin = html.find( "</PRE>" );
+      std::cout << "\nBitacora de " << nodos[idx - 1].nombre << ":\n";
+      if ( ini == std::string::npos || fin == std::string::npos ) std::cout << HtmlATexto( html );
+      else std::cout << DecodificarEntidades( html.substr( ini + 5, fin - ini - 5 ) );
+   } catch ( const std::exception & e ) {
+      MostrarError( "No se pudo obtener la bitacora", e );
+   }
+}
+
 void MenuAdministracion( Cliente & cliente, const char * host, const char * servicio, const char * puertoAgente ) {
    bool volver = false;
    while ( !volver ) {
@@ -85,7 +110,8 @@ void MenuAdministracion( Cliente & cliente, const char * host, const char * serv
                 << "2. Iniciar un nodo\n"
                 << "3. Apagar un nodo\n"
                 << "4. Reiniciar un nodo\n"
-                << "5. Volver\n";
+                << "5. Ver bitacora de un servidor de productos\n"
+                << "6. Volver\n";
       int opcion;
       bool ok = LeerEntero( "Opcion: ", opcion );
       if ( !std::cin ) break;
@@ -103,7 +129,8 @@ void MenuAdministracion( Cliente & cliente, const char * host, const char * serv
          case 2: OrdenarNodo( cliente, host, servicio, puertoAgente, "iniciar" ); break;
          case 3: OrdenarNodo( cliente, host, servicio, puertoAgente, "apagar" ); break;
          case 4: OrdenarNodo( cliente, host, servicio, puertoAgente, "reiniciar" ); break;
-         case 5: volver = true; break;
+         case 5: VerBitacoraServidor( cliente, host, servicio, puertoAgente ); break;
+         case 6: volver = true; break;
          default: std::cout << "Opcion invalida.\n";
       }
    }

@@ -106,10 +106,14 @@ Proforma ServicioProductosDistribuido::ComprarConIslas( const std::vector<Solici
       std::string producto = ProtocoloIslas::ANombre( it.descripcion );
       bool candidata = false;
       bool reservado = false;
+      bool sinContacto = false;
       for ( const InfoIsla & isla : IslasDeCategoria( it.categoria ) ) {
          candidata = true;
          std::string resp;
-         if ( !ConsultarIsla( isla, "50/" + producto + "/" + std::to_string( it.cantidad ), 3, resp ) ) continue;
+         if ( !ConsultarIsla( isla, "50/" + producto + "/" + std::to_string( it.cantidad ), 3, resp ) ) {
+            sinContacto = true;
+            continue;
+         }
          if ( resp.compare( 0, 2, "01" ) == 0 ) {
             remotos[isla.id].push_back( it );
             infoIslas[isla.id] = isla;
@@ -118,7 +122,8 @@ Proforma ServicioProductosDistribuido::ComprarConIslas( const std::vector<Solici
          }
       }
       if ( reservado ) continue;
-      if ( candidata ) resultado.AgregarError( "No se pudo reservar '" + it.descripcion + "' en otras islas (stock insuficiente o inexistente)" );
+      if ( candidata && sinContacto ) resultado.AgregarError( "No se pudo reservar '" + it.descripcion + "': no se pudo contactar a las islas que lo tienen", 503 );
+      else if ( candidata ) resultado.AgregarError( "No se pudo reservar '" + it.descripcion + "' en otras islas (stock insuficiente o inexistente)", 409 );
       else locales.push_back( it );
    }
    if ( !resultado.EsValida() ) return resultado;
@@ -126,7 +131,7 @@ Proforma ServicioProductosDistribuido::ComprarConIslas( const std::vector<Solici
    if ( !locales.empty() ) {
       Proforma pl = ComprarItems( locales );
       for ( const LineaProforma & l : pl.Lineas() ) resultado.AgregarLinea( l );
-      for ( const std::string & e : pl.Errores() ) resultado.AgregarError( e );
+      for ( const std::string & e : pl.Errores() ) resultado.AgregarError( e, pl.CodigoError() );
       if ( !pl.EsValida() ) return resultado;
    }
 
@@ -139,11 +144,11 @@ Proforma ServicioProductosDistribuido::ComprarConIslas( const std::vector<Solici
       }
       std::string resp;
       if ( !ConsultarIsla( isla, "40/" + std::to_string( par.second.size() ) + "/" + detalle, 1, resp ) ) {
-         resultado.AgregarError( "No se pudo contactar a la isla " + isla.id + ": sus productos NO se compraron" );
+         resultado.AgregarError( "No se pudo contactar a la isla " + isla.id + ": sus productos NO se compraron", 503 );
          continue;
       }
       if ( !ParsearCompraIsla( resp, isla, par.second, resultado ) ) {
-         resultado.AgregarError( "La isla " + isla.id + " rechazo la compra (" + resp.substr( 0, 40 ) + ")" );
+         resultado.AgregarError( "La isla " + isla.id + " rechazo la compra (" + resp.substr( 0, 40 ) + ")", 409 );
       }
    }
    return resultado;

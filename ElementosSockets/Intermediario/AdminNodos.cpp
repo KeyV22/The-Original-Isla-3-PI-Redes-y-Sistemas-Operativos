@@ -3,6 +3,7 @@
 #include "ServicioProductosDistribuido.hpp"
 #include "Socket.hpp"
 #include "Bitacora.hpp"
+#include "HttpCliente.hpp"
 
 // Puerto donde escucha el agente de administracion en cada maquina
 static const int PUERTO_AGENTE = 7080;
@@ -77,4 +78,17 @@ RespuestaServicio ServicioProductosDistribuido::AdministrarNodo( const std::stri
       Bitacora::Registrar( "ADMIN", "Orden '" + accion + "' a " + s.nombre + " (" + nodo + ") -> " + std::to_string( codigo ) + " " + texto, s.nombre );
    }
    return Construir( codigo, PaginasHtml::PaginaMensaje( "TicAmazon - Administracion de " + s.nombre, texto ) );
+}
+
+// Trae la bitacora de un servidor de productos (GET /TicAmazon/bitacora en ese servidor)
+RespuestaServicio ServicioProductosDistribuido::BitacoraNodo( const std::string & nodo ) const {
+   InfoServidor s;
+   if ( !BuscarNodo( registro.Todos(), nodo, s ) ) {
+      return Error( 404, "No hay un servidor de productos conocido en '" + nodo + "'" );
+   }
+   RespuestaHttp r = HttpCliente::Enviar( s.host, s.puerto, "GET", "/TicAmazon/bitacora" );
+   if ( !r.ok ) {
+      return Error( 503, "No se pudo contactar al servidor de productos " + s.nombre + " (" + nodo + ")" );
+   }
+   return Construir( r.codigo, r.cuerpo );
 }

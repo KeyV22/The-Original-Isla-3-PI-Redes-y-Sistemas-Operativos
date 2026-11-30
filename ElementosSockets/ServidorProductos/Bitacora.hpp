@@ -6,6 +6,7 @@
 #include <iostream>
 #include <mutex>
 #include <string>
+#include <deque>
 
 class Bitacora {
    public:
@@ -18,6 +19,19 @@ class Bitacora {
          if ( archivo.is_open() ) {
             archivo << linea;
          }
+      }
+
+      // Ultimas 'cantidad' lineas de la bitacora (para consultarla en linea)
+      static std::deque<std::string> Ultimas( size_t cantidad ) {
+         std::deque<std::string> r;
+         std::lock_guard<std::mutex> lock( Mutex() );
+         std::ifstream archivo( ARCHIVO );
+         std::string linea;
+         while ( std::getline( archivo, linea ) ) {
+            r.push_back( linea );
+            if ( r.size() > cantidad ) r.pop_front();
+         }
+         return r;
       }
 
    private:

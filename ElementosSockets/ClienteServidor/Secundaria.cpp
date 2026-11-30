@@ -1,4 +1,5 @@
 #include "Secundaria.hpp"
+#include <cstdlib>
 
 // Rutas HTTP del intermediario.
 const std::string RUTA_LISTA = "/TicAmazon/list.php";
@@ -294,4 +295,22 @@ void ExtraerEventosNuevos( const std::string & html, long & ultimo_id, std::vect
       nuevos.push_back( e.second );
       ultimo_id = e.first;
    }
+}
+
+// El error trae "...codigo NNN: <html de la proforma>". Explica el codigo y lista los errores.
+void MostrarErrorProforma( const std::exception & e ) {
+   std::string texto = e.what();
+   size_t pos = texto.find( "codigo " );
+   int codigo = ( pos == std::string::npos ) ? 0 : std::atoi( texto.c_str() + pos + 7 );
+   size_t ini = texto.find( ": ", pos == std::string::npos ? 0 : pos );
+   std::string html = ( ini == std::string::npos ) ? "" : texto.substr( ini + 2 );
+
+   switch ( codigo ) {
+      case 404: std::cout << "\nNo se pudo comprar (404): algun producto o categoria no existe.\n"; break;
+      case 409: std::cout << "\nNo se pudo comprar (409): no hay suficiente inventario.\n"; break;
+      case 503: std::cout << "\nNo se pudo comprar (503): una bodega o isla necesaria esta desconectada.\n"; break;
+      case 0:   std::cout << "\nNo se pudo confirmar la factura con el servidor: " << texto << "\n"; return;
+      default:  std::cout << "\nNo se pudo comprar (" << codigo << ").\n";
+   }
+   std::cout << ProformaATexto( html );
 }

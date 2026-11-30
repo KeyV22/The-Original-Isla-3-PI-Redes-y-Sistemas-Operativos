@@ -36,6 +36,7 @@ bool SiguienteEtiqueta( const std::string & html, const std::string & tag, size_
 std::string ProformaATexto( const std::string & html );
 std::vector<std::string> parsearCategorias( const std::string & body );
 std::string ArmarCuerpoProforma( const std::vector<ItemCarrito> & items );
+void MostrarErrorProforma( const std::exception & e );
 
 //Consultas al intermediario
 bool ObtenerCategorias( Cliente & cliente, const char * host, const char * servicio,std::vector<std::string> & categorias );
