@@ -302,10 +302,16 @@ RespuestaServicio ServicioProductosDistribuido::ListarProductos( const std::stri
             ConsultarProductos( s, it.categoria, filas );
             c = cache.emplace( claveCache, filas ).first;
          }
+         // El producto puede estar en varias bodegas del mismo servidor: se suma el stock
+         int stock = 0;
+         bool enEste = false;
          for ( const FilaProducto & f : c->second ) {
             if ( !IgualesSinMayusculas( f.descripcion, it.descripcion ) ) continue;
+            enEste = true;
+            stock += std::atoi( f.cantidad.c_str() );
+         }
+         if ( enEste ) {
             encontrado = true;
-            int stock = std::atoi( f.cantidad.c_str() );
             std::string clavePed = clave + "|" + Normalizar( it.descripcion );
             if ( pedido[clavePed] + it.cantidad <= stock ) {
                pedido[clavePed] += it.cantidad;
@@ -313,7 +319,6 @@ RespuestaServicio ServicioProductosDistribuido::ListarProductos( const std::stri
                infoServidor[clave] = s;
                asignado = true;
             }
-            break;  
          }
          if ( asignado ) break;
       }
