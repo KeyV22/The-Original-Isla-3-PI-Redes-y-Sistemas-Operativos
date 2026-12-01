@@ -20,6 +20,7 @@ bool ServicioProductosDistribuido::BuscarProductoProtocolo( const std::string & 
       for ( const std::string & c : s.categorias ) {
          std::vector<FilaProducto> filas;
          if ( !ConsultarProductos( s, c, filas ) ) continue;
+         int disponible = 0;                      // suma de todas las bodegas de este servidor
          for ( const FilaProducto & f : filas ) {
             if ( ProtocoloIslas::ANombre( f.descripcion ) != producto ) continue;
             if ( !encontrado ) {
@@ -27,10 +28,9 @@ bool ServicioProductosDistribuido::BuscarProductoProtocolo( const std::string & 
                descripcion = f.descripcion;
             }
             encontrado = true;
-            int disponible = std::atoi( f.cantidad.c_str() );
-            if ( disponible > stock ) stock = disponible;
-            break;
+            disponible += std::atoi( f.cantidad.c_str() );
          }
+         if ( disponible > stock ) stock = disponible;
       }
    }
    return encontrado;
@@ -66,16 +66,36 @@ std::string ServicioProductosDistribuido::RespuestaProductos( const std::string 
       }
    }
    if ( !existe ) return "03/" + categoria;
-   std::string lista;
-   int n = 0;
+   // Un producto que esta en varias bodegas se manda una sola vez, con el stock sumado
+   std::vector<std::string> nombres, precios;
+   std::vector<int> cantidades;
    for ( const FilaProducto & f : filas ) {
       std::string nombre = ProtocoloIslas::ANombre( f.descripcion );
       if ( !ProtocoloIslas::CategoriaValida( nombre ) ) continue;
-      if ( n > 0 ) lista += ";";
-      lista += nombre + "," + ProtocoloIslas::Precio( f.precio ) + "," + std::to_string( std::atoi( f.cantidad.c_str() ) );
-      n++;
+      size_t i = std::find( nombres.begin(), nombres.end(), nombre ) - nombres.begin();
+      if ( i == nombres.size() ) {
+         nombres.push_back( nombre );
+         precios.push_back( ProtocoloIslas::Precio( f.precio ) );
+         cantidades.push_back( 0 );
+      }
+      cantidades[i] += std::atoi( f.cantidad.c_str() );
    }
-   return "01/" + std::to_string( n ) + "/" + lista;
+   // Lo que otras islas ya reservaron (50) no esta disponible hasta que venza o se compre
+   {
+      std::lock_guard<std::mutex> lock( mtxReservas );
+      std::time_t ahora = std::time( nullptr );
+      reservas.erase( std::remove_if( reservas.begin(), reservas.end(), [ahora]( const ReservaIsla & r ) { return r.expira <= ahora; } ), reservas.end() );
+      for ( const ReservaIsla & r : reservas ) {
+         size_t i = std::find( nombres.begin(), nombres.end(), r.clave ) - nombres.begin();
+         if ( i < nombres.size() ) cantidades[i] = std::max( 0, cantidades[i] - r.cantidad );
+      }
+   }
+   std::string lista;
+   for ( size_t i = 0; i < nombres.size(); i++ ) {
+      if ( i > 0 ) lista += ";";
+      lista += nombres[i] + "," + precios[i] + "," + std::to_string( cantidades[i] );
+   }
+   return "01/" + std::to_string( nombres.size() ) + "/" + lista;
 }
 
 std::string ServicioProductosDistribuido::RespuestaReserva( const std::string & producto, const std::string & cantidadTexto ) const {
@@ -121,39 +141,61 @@ std::string ServicioProductosDistribuido::RespuestaCompra( const std::vector<std
       nombres.push_back( nombre );
       cantidades.push_back( cantidad );
    }
+   // Se busca cada producto en los servidores de la isla
    std::vector<SolicitudItem> items;
+   for ( size_t i = 0; i < nombres.size(); i++ ) {
+      SolicitudItem it;
+      int stock = 0;
+      if ( !BuscarProductoProtocolo( nombres[i], it.categoria, it.descripcion, stock ) ) return "03/" + nombres[i];
+      it.cantidad = cantidades[i];
+      items.push_back( it );
+   }
+   // Se consumen las reservas de esos productos (pueden ser varias). Sin reserva vigente: 02/104.
    {
       std::lock_guard<std::mutex> lock( mtxReservas );
       std::time_t ahora = std::time( nullptr );
       reservas.erase( std::remove_if( reservas.begin(), reservas.end(), [ahora]( const ReservaIsla & r ) { return r.expira <= ahora; } ), reservas.end() );
       std::vector<ReservaIsla> copia = reservas;
       for ( size_t i = 0; i < nombres.size(); i++ ) {
-         bool hallada = false;
+         int falta = cantidades[i];
          for ( ReservaIsla & r : copia ) {
-            if ( r.clave != nombres[i] || r.cantidad < cantidades[i] ) continue;
-            r.cantidad -= cantidades[i];
-            SolicitudItem it;
-            it.categoria = r.categoria;
-            it.descripcion = r.descripcion;
-            it.cantidad = cantidades[i];
-            items.push_back( it );
-            hallada = true;
-            break;
+            if ( falta == 0 ) break;
+            if ( r.clave != nombres[i] || r.cantidad <= 0 ) continue;
+            int usa = std::min( falta, r.cantidad );
+            r.cantidad -= usa;
+            falta -= usa;
          }
-         if ( !hallada ) return "02/104";
+         if ( falta > 0 ) return "02/104";
       }
       copia.erase( std::remove_if( copia.begin(), copia.end(), []( const ReservaIsla & r ) { return r.cantidad <= 0; } ), copia.end() );
       reservas = copia;
    }
    Proforma pf = ComprarItems( items );
    if ( !pf.EsValida() ) return "02/103";
-   std::string detalle;
-   for ( size_t i = 0; i < pf.Lineas().size(); i++ ) {
-      const LineaProforma & l = pf.Lineas()[i];
-      if ( i > 0 ) detalle += ";";
-      detalle += ProtocoloIslas::ANombre( l.descripcion ) + "," + std::to_string( l.cantidad ) + "," + Decimal2( l.Subtotal() );
+   // Precio por producto (un producto puede haber salido de varias bodegas)
+   std::vector<std::string> lineasNombre;
+   std::vector<int> lineasCant;
+   std::vector<double> lineasSub;
+   for ( const LineaProforma & l : pf.Lineas() ) {
+      std::string nombre = ProtocoloIslas::ANombre( l.descripcion );
+      size_t i = std::find( lineasNombre.begin(), lineasNombre.end(), nombre ) - lineasNombre.begin();
+      if ( i == lineasNombre.size() ) {
+         lineasNombre.push_back( nombre );
+         lineasCant.push_back( 0 );
+         lineasSub.push_back( 0 );
+      }
+      lineasCant[i] += l.cantidad;
+      lineasSub[i] += l.Subtotal();
    }
-   return "01/" + Decimal2( pf.Total() ) + "/" + std::to_string( pf.Lineas().size() ) + "/" + detalle;
+   // Se responde una linea por cada linea que pidio la otra isla, en el mismo orden
+   std::string detalle;
+   for ( size_t i = 0; i < nombres.size(); i++ ) {
+      size_t k = std::find( lineasNombre.begin(), lineasNombre.end(), nombres[i] ) - lineasNombre.begin();
+      double unitario = ( k < lineasNombre.size() && lineasCant[k] > 0 ) ? lineasSub[k] / lineasCant[k] : 0;
+      if ( i > 0 ) detalle += ";";
+      detalle += nombres[i] + "," + std::to_string( cantidades[i] ) + "," + Decimal2( unitario * cantidades[i] );
+   }
+   return "01/" + Decimal2( pf.Total() ) + "/" + std::to_string( nombres.size() ) + "/" + detalle;
 }
 
 std::string ServicioProductosDistribuido::AtenderIsla( const std::string & mensaje ) const {
