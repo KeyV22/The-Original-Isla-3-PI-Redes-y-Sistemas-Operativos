@@ -22,16 +22,14 @@ Ejemplo:
 ./agente 7080 ./servidor 8443 bodegas.data prodA
 ```
 | Argumento | Qué es | Por defecto |
-|---|---|---|---|
+|---|---|---|
 | `puerto` | puerto HTTPS del servidor | 8080 |
 | `archivo` | sistema de archivos con las bodegas (si no existe, se crea con datos de ejemplo) | `bodegas.data` |
 | `nombre` | nombre con el que se registra en el intermediario | `productos-<puerto>` |
 
 Los argumentos van en orden: para poner uno hay que poner también los anteriores. Por ejemplo, para poner `nombre` hay que poner `puerto` y `archivo`.
 
-- Escucha solo en la red privada (172.16.123.x). Si la máquina no tiene esa red (pruebas en una sola PC), escucha en todas las interfaces.
-- Para probar en una sola PC, pasar `127.255.255.255` como broadcast:
-  `./agente 7080 ./servidor 8443 bodegas.data prodA 127.255.255.255`
+- Escucha solo en la red privada (172.16.123.x). Si la máquina no tiene esa red, no arranca.
 - La bitácora queda en `servidor.txt`.
 
 ## Compilacion del intermediario
@@ -50,7 +48,7 @@ Ejemplo:
 sudo ./agente 7080 ./intermediario 8080
 ```
 | Argumento | Qué es | Por defecto |
-|---|---|---|---|
+|---|---|---|
 | `80` | puerto HTTP donde atiende a los clientes | 8080 |
 
 El puerto va de primero.
@@ -73,7 +71,7 @@ Ejecutar:
 ```
 Ejemplo:
 ```bash
-./cliente 10.1.35.20 80
+./cliente 10.1.35.20 8080
 ```
 Menú:
 1. Listar categorías
@@ -96,7 +94,7 @@ Desde un navegador en la red pública, con la IP pública del intermediario (si 
 | Productos de una categoría | `http://<ip_intermediario>/TicAmazon/list.php?category=<categoria>` (o dando clic en la categoría) |
 | Servidores de productos | `http://<ip_intermediario>/TicAmazon/servidores` |
 | Tabla de rutas | `http://<ip_intermediario>/TicAmazon/rutas` |
-| Bitácora | `http://<ip_intermediario>/TicAmazon/bitacora` (filtro opcional: `?tipo=ERROR`, `?tipo=ADMIN`, etc.) |
+| Bitácora | `http://<ip_intermediario>/TicAmazon/bitacora` |
 | Administración de nodos | `http://<ip_intermediario>/TicAmazon/admin` |
 
 Por la red privada, el intermediario solo acepta registros de servidores de productos; el resto de páginas responde `403`.
