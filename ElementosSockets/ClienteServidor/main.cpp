@@ -16,6 +16,15 @@ static bool EsSi( const std::string & s ) {
    return s == "s" || s == "S";
 }
 
+// Un producto puede estar en varias bodegas: se suma su stock
+static int StockTotal( const std::vector<Producto> & productos, const std::string & descripcion ) {
+   int total = 0;
+   for ( const Producto & p : productos ) {
+      if ( p.descripcion == descripcion ) total += p.cantidad;
+   }
+   return total;
+}
+
 static void OpcionListarCategorias( Cliente & cliente, const char * host, const char * servicio ) {
    std::vector<std::string> categorias;
    if ( ObtenerCategorias( cliente, host, servicio, categorias ) ) {
@@ -69,8 +78,8 @@ static void OpcionComprar( Cliente & cliente, const char * host, const char * se
                     && ip >= 0 && ip < (int)productos.size() ) {
                   if ( !LeerEntero( "Cantidad deseada: ", cant ) || cant <= 0 ) {
                      std::cout << "Cantidad invalida.\n";
-                  } else if ( cant > productos[ip].cantidad ) {
-                     std::cout << "No hay suficientes productos. Solo hay: " << productos[ip].cantidad << "\n";
+                  } else if ( cant > StockTotal( productos, productos[ip].descripcion ) ) {
+                     std::cout << "No hay suficientes productos. Solo hay: " << StockTotal( productos, productos[ip].descripcion ) << " (sumando todas las bodegas)\n";
                   } else {
                      carrito.Agregar( productos[ip], cant );
                      std::cout << "Producto agregado al carrito.\n";
