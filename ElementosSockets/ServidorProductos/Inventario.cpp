@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cstdio>
 #include <exception>
 #include <iostream>
@@ -51,11 +52,20 @@ std::vector<Producto> Inventario::ListarProductos( const std::string & categoria
       todos = LeerTodoSinBloqueo();
    }
 
+   // Un producto que esta en varias bodegas se muestra una sola vez:
+   // stock = suma de todas las bodegas, columna bodega = "Bodega-1, Bodega-2"
    std::vector<Producto> resultado;
    for ( const Producto & p : todos ) {
-      if ( IgualesSinMayusculas( p.Categoria(), categoria ) ) {
-         resultado.push_back( p );
+      if ( !IgualesSinMayusculas( p.Categoria(), categoria ) ) continue;
+      bool unido = false;
+      for ( Producto & r : resultado ) {
+         if ( !IgualesSinMayusculas( r.Descripcion(), p.Descripcion() ) ) continue;
+         r = Producto( r.Bodega() + ", " + p.Bodega(), r.Categoria(), r.Descripcion(),
+                       r.Cantidad() + p.Cantidad(), r.Precio() );
+         unido = true;
+         break;
       }
+      if ( !unido ) resultado.push_back( p );
    }
    return resultado;
 }
@@ -63,6 +73,8 @@ std::vector<Producto> Inventario::ListarProductos( const std::string & categoria
 Proforma Inventario::GenerarProforma( const std::vector<SolicitudItem> & items ) const {
    std::lock_guard<std::mutex> lock( mtx );
    std::vector<Producto> todos = LeerTodoSinBloqueo();
+   std::vector<int> disponible;                       // stock que queda de cada fila de 'todos'
+   for ( const Producto & p : todos ) disponible.push_back( p.Cantidad() );
 
    Proforma pf;
 
@@ -72,14 +84,16 @@ Proforma Inventario::GenerarProforma( const std::vector<SolicitudItem> & items )
          continue;
       }
 
-      const Producto * prod = nullptr;
+      // El mismo producto puede estar en varias bodegas: se juntan todas
+      std::vector<size_t> filas;
       bool categoriaExiste = false;
-      for ( const Producto & p : todos ) {
-         if ( !IgualesSinMayusculas( p.Categoria(), it.categoria ) ) continue;
+      int total = 0;
+      for ( size_t i = 0; i < todos.size(); i++ ) {
+         if ( !IgualesSinMayusculas( todos[i].Categoria(), it.categoria ) ) continue;
          categoriaExiste = true;
-         if ( IgualesSinMayusculas( p.Descripcion(), it.descripcion ) ) {
-            prod = &p;
-            break;
+         if ( IgualesSinMayusculas( todos[i].Descripcion(), it.descripcion ) ) {
+            filas.push_back( i );
+            total += disponible[i];
          }
       }
 
@@ -87,47 +101,43 @@ Proforma Inventario::GenerarProforma( const std::vector<SolicitudItem> & items )
          pf.AgregarError( "La categoria '" + it.categoria + "' no existe" );
          continue;
       }
-      if ( prod == nullptr ) {
+      if ( filas.empty() ) {
          pf.AgregarError( "El producto '" + it.descripcion + "' no existe en la categoria '"+ it.categoria + "'" );
          continue;
       }
-
-      // Si el mismo producto viene en varias lineas, se suman para validar el stock
-      int yaPedido = 0;
-      for ( const LineaProforma & l : pf.Lineas() ) {
-         if ( l.bodega == prod->Bodega()
-              && IgualesSinMayusculas( l.categoria, prod->Categoria() )
-              && IgualesSinMayusculas( l.descripcion, prod->Descripcion() ) ) {
-            yaPedido += l.cantidad;
-         }
-      }
-
-      if ( yaPedido + it.cantidad > prod->Cantidad() ) {
-         pf.AgregarError( "Stock insuficiente para '" + it.descripcion + "': solicitado "+ std::to_string( yaPedido + it.cantidad ) + ", disponible "+ std::to_string( prod->Cantidad() ) );
+      if ( it.cantidad > total ) {
+         pf.AgregarError( "Stock insuficiente para '" + it.descripcion + "': solicitado "+ std::to_string( it.cantidad ) + ", disponible "+ std::to_string( total ) );
          continue;
       }
 
-      LineaProforma linea;
-      linea.bodega = prod->Bodega();
-      linea.categoria = prod->Categoria();
-      linea.descripcion = prod->Descripcion();
-      linea.cantidad = it.cantidad;
-      linea.precioUnitario = prod->Precio();
-      pf.AgregarLinea( linea );
+      // Se saca de las bodegas en orden hasta completar la cantidad
+      int falta = it.cantidad;
+      for ( size_t i : filas ) {
+         if ( falta == 0 ) break;
+         int saca = std::min( falta, disponible[i] );
+         if ( saca == 0 ) continue;
+         disponible[i] -= saca;
+         falta -= saca;
+
+         LineaProforma linea;
+         linea.bodega = todos[i].Bodega();
+         linea.categoria = todos[i].Categoria();
+         linea.descripcion = todos[i].Descripcion();
+         linea.cantidad = saca;
+         linea.precioUnitario = todos[i].Precio();
+         pf.AgregarLinea( linea );
+      }
    }
-   // Compra valida: descontar del almacenamiento lo que se vendio
+
+   // Compra valida: escribir en cada bodega lo que le quedo
    if ( pf.EsValida() ) {
-      for ( const LineaProforma & l : pf.Lineas() ) {
-         int actual = -1;
-         for ( const ProductoTexto & t : almacen.listar_productos( l.bodega ) ) {
-            if ( t.producto == l.descripcion ) { actual = std::stoi( t.cantidad ); break; }
-         }
-         if ( actual < 0 ) continue;
+      for ( size_t i = 0; i < todos.size(); i++ ) {
+         if ( disponible[i] == todos[i].Cantidad() ) continue;   // esta fila no se toco
          char precio[64];
-         snprintf( precio, sizeof( precio ), "%.2f", l.precioUnitario );
-         almacen.extraer_producto( l.bodega, l.descripcion );
-         almacen.insertar_producto( l.bodega, l.categoria, l.descripcion,
-                                    std::to_string( actual - l.cantidad ), precio );
+         snprintf( precio, sizeof( precio ), "%.2f", todos[i].Precio() );
+         almacen.extraer_producto( todos[i].Bodega(), todos[i].Descripcion() );
+         almacen.insertar_producto( todos[i].Bodega(), todos[i].Categoria(), todos[i].Descripcion(),
+                                    std::to_string( disponible[i] ), precio );
       }
    }
    return pf;
