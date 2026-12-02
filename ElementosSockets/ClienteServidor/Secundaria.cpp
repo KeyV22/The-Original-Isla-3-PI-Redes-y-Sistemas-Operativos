@@ -14,6 +14,19 @@ static const char * FRASES_NO_PROCESADA[] = {
    "no esta disponible en el sistema"
 };
 
+// "INT_02" -> "Isla 2". Si no es un id de isla, lo devuelve igual.
+static std::string NombreIsla( const std::string & id ) {
+   if ( id.compare( 0, 4, "INT_" ) != 0 ) return id;
+   return "Isla " + std::to_string( std::atoi( id.c_str() + 4 ) );
+}
+
+// De donde viene un producto: de otra isla (el intermediario es "INT_0N") o de un
+// servidor de productos de esta isla (el intermediario es el nombre del servidor)
+static std::string Origen( const Producto & p ) {
+   if ( p.intermediario.compare( 0, 4, "INT_" ) == 0 ) return NombreIsla( p.intermediario );
+   return "esta isla, servidor " + p.intermediario + ", bodega " + p.bodega;
+}
+
 std::string LeerLinea( const std::string & prompt ) {
    std::cout << prompt;
    std::string s;
@@ -163,6 +176,7 @@ std::string ProformaATexto( const std::string & html ) {
       const std::string tag = primera ? "TH" : "TD";
       while ( SiguienteEtiqueta( fila, tag, p, celda ) ) celdas.push_back( celda );
       if ( celdas.size() < 6 ) continue;
+      celdas[0] = NombreIsla( celdas[0] );   // lineas compradas en otra isla: "INT_02" -> "Isla 2"
 
       // Bodega, Categoria, Descripcion, Cantidad, Precio, Subtotal
       char linea[256];
@@ -242,7 +256,7 @@ bool ObtenerProductos( Cliente & cliente, const char * host, const char * servic
 
 void MostrarProductos( const std::vector<Producto> & productos ) {
    for ( size_t i = 0; i < productos.size(); i++ ) {
-      printf( "[%zu] %s - stock: %d - precio: %.2f (bodega: %s)\n",i, productos[i].descripcion.c_str(), productos[i].cantidad,productos[i].precio, productos[i].bodega.c_str() );
+      printf( "[%zu] %s - stock: %d - precio: %.2f (origen: %s)\n",i, productos[i].descripcion.c_str(), productos[i].cantidad,productos[i].precio, Origen( productos[i] ).c_str() );
    }
 }
 
