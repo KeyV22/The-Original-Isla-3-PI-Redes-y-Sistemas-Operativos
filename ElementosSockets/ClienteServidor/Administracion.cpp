@@ -106,10 +106,10 @@ void MenuAdministracion( Cliente & cliente, const char * host, const char * serv
    bool volver = false;
    while ( !volver ) {
       std::cout << "\nAdministracion de nodos\n"
-                << "1. Ver nodos\n"
-                << "2. Iniciar un nodo\n"
-                << "3. Apagar un nodo\n"
-                << "4. Reiniciar un nodo\n"
+                << "1. Ver dispositivos\n"
+                << "2. Iniciar un dispositivo\n"
+                << "3. Apagar un dispositivo\n"
+                << "4. Reiniciar un dispositivo\n"
                 << "5. Ver bitacora de un servidor de productos\n"
                 << "6. Volver\n";
       int opcion;

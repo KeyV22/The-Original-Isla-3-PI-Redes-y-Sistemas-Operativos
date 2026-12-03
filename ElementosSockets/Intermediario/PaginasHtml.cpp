@@ -68,8 +68,14 @@ ul{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill
 li a{display:block;position:relative;background:#fff;padding:22px 14px 18px;border-radius:12px;text-align:center;text-decoration:none;color:#0f3b4c;font-weight:600;border:2px solid #b9d2db;border-top:6px solid #e0a526;box-shadow:0 2px 5px rgba(0,0,0,.12);transition:all .15s;text-transform:capitalize}
 li a::before{content:'\1F4E6';display:block;font-size:1.8em;margin-bottom:6px}
 li a[href*='aliment' i]::before{content:'\1F35E'}
+li a[href*='comida' i]::before{content:'\1F355'}
+li a[href*='postre' i]::before{content:'\1F370'}
+li a[href*='carame' i]::before{content:'\1F36C'}
+li a[href*='reposter' i]::before{content:'\1F9C1'}
 li a[href*='bebida' i]::before{content:'\1F964'}
+li a[href*='cafe' i]::before{content:'\2615'}
 li a[href*='salud' i]::before{content:'\1F48A'}
+li a[href*='belleza' i]::before{content:'\1F484'}
 li a[href*='electr' i]::before,li a[href*='tecno' i]::before{content:'\1F4F1'}
 li a[href*='hogar' i]::before{content:'\1F3E0'}
 li a[href*='ropa' i]::before{content:'\1F455'}
@@ -78,7 +84,9 @@ li a[href*='jugue' i]::before{content:'\1F9F8'}
 li a[href*='libro' i]::before{content:'\1F4DA'}
 li a[href*='herram' i]::before{content:'\1F527'}
 li a[href*='mascota' i]::before{content:'\1F43E'}
-li a::after{content:'\2192';position:absolute;right:14px;bottom:10px;opacity:0;transition:opacity .15s}
+li a[href*='vari' i]::before{content:'\1F381'}
+li a[href*='aliment' i][href*='bebida' i]::before{content:'\1F371'}
+li a[href*='salud' i][href*='belleza' i]::before{content:'\1F9F4'}li a::after{content:'\2192';position:absolute;right:14px;bottom:10px;opacity:0;transition:opacity .15s}
 li a:hover{background:#0f3b4c;color:#fff;border-color:#0b2d3a;transform:translateY(-3px)}
 li a:hover::after{opacity:1}
 ul.errores{display:block}
