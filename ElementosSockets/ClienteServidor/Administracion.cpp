@@ -105,7 +105,7 @@ static void VerBitacoraServidor( Cliente & cliente, const char * host, const cha
 void MenuAdministracion( Cliente & cliente, const char * host, const char * servicio, const char * puertoAgente ) {
    bool volver = false;
    while ( !volver ) {
-      std::cout << "\nAdministracion de nodos\n"
+      std::cout << "\nAdministracion de dispositivos\n"
                 << "1. Ver dispositivos\n"
                 << "2. Iniciar un dispositivo\n"
                 << "3. Apagar un dispositivo\n"
